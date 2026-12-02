@@ -52,7 +52,29 @@ export const CAT_ICONS = ['cart', 'coffee', 'car', 'zap', 'pill', 'smile', 'shir
 export const ACC_ICONS = ['users', 'home', 'plane', 'wallet', 'briefcase', 'car', 'gift', 'heart'];
 export const COLORS = ['#22C55E', '#F59E0B', '#3B82F6', '#A855F7', '#EF4444', '#EC4899', '#14B8A6', '#F97316', '#06B6D4', '#64748B'];
 
+/* Тема «Имперская Казна»: часть иконок заменяется контурами game-icons.net (CC BY 3.0), как в мокапе */
+const GI_ALIAS: Record<string, string> = {
+  home: 'church', inbox: 'scroll-unfurled', chart: 'rule-book', users: 'custodian-helmet', cart: 'meat', coffee: 'coffee-mug',
+  car: 'battle-tank', zap: 'power-generator', pill: 'medical-pack', smile: 'baby-face', shirt: 'breastplate', heart: 'cat',
+  gift: 'laurel-crown', book: 'book-cover', activity: 'lightning-arc', music: 'lit-candelabra', wrench: 'gear-hammer',
+  tag: 'wax-seal', plane: 'spaceship', briefcase: 'coins', wallet: 'locked-chest', more: 'cog', bell: 'ringing-bell',
+  spark: 'radar-sweep', grid: 'cog',
+};
+let gameIcons: Record<string, string> | null = null;
+export const registerGameIcons = (icons: Record<string, string>) => { gameIcons = icons; };
+
+/** Иконка темы по имени game-icons (например, eagle-emblem) */
+export function GameIcon({ name, size = 22, className }: { name: string; size?: number; className?: string }) {
+  const d = gameIcons?.[name];
+  if (!d) return null;
+  return <svg className={`i gi ${className ?? ''}`} width={size} height={size} viewBox="0 0 512 512" aria-hidden="true"><path d={d} /></svg>;
+}
+
 export function Icon({ name, size = 22, className }: { name: string; size?: number; className?: string }) {
+  const alias = GI_ALIAS[name];
+  if (alias && gameIcons && document.documentElement.dataset.theme === 'imperium') {
+    return <GameIcon name={alias} size={size} className={className} />;
+  }
   return (
     <svg className={`i ${className ?? ''}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"
       dangerouslySetInnerHTML={{ __html: P[name] ?? P.tag! }} />

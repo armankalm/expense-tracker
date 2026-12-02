@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { Icon } from '../lib/icons';
+import { tt } from '../lib/themed';
 import { disablePush, enablePush, type PushState, pushState, testPush } from '../lib/push';
 
 export type ReminderMode = 'smart' | 'hourly' | 'evening' | 'off';
@@ -92,7 +93,7 @@ export function Reminders({ info, onBack, onSaved }: { info: RemindersInfo | nul
   return (
     <main className="view">
       <button className="back" onClick={onBack}><Icon name="chevL" size={18} /> Назад</button>
-      <header className="topbar" style={{ marginTop: 0 }}><h2>Напоминания</h2></header>
+      <header className="topbar" style={{ marginTop: 0 }}><h2>{tt('reminders')}</h2></header>
 
       {s && info && <>
         <div className="sec" style={{ marginTop: 0 }}><h3>Куда присылать</h3></div>

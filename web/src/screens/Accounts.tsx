@@ -6,6 +6,9 @@ import type { Account, Category, Member, User } from '../lib/types';
 import { AccountGroups } from './AccountPicker';
 import { Avatar } from './Home';
 import { InstallHint } from './InstallHint';
+import { getPrefs } from '../lib/prefs';
+import { tt } from '../lib/themed';
+import { THEME_LABEL } from './Appearance';
 import { REMINDER_LABEL, type ReminderMode } from './Reminders';
 
 type Props = {
@@ -18,6 +21,7 @@ type Props = {
   onNewAccount: () => void;
   onOpenCategories: () => void;
   onOpenReminders: () => void;
+  onOpenLook: () => void;
   onSetupApplePay: () => void;
   onLogout: () => void;
 };
@@ -53,7 +57,7 @@ export function Accounts(p: Props) {
   return (
     <main className="view">
       <header className="topbar">
-        <h2>Счета</h2>
+        <h2>{tt('accounts')}</h2>
         <button className="btn pri" onClick={p.onNewAccount}><Icon name="plus" size={18} /> Счёт</button>
       </header>
 
@@ -95,6 +99,11 @@ export function Accounts(p: Props) {
         <button className="linkrow" onClick={p.onOpenReminders}>
           <span className="ic"><Icon name="clock" size={18} /></span>
           <span className="t">Напоминания<small>{p.reminderMode ? REMINDER_LABEL[p.reminderMode] : 'Приходят от Telegram-бота'}</small></span>
+          <Icon name="chevR" size={18} />
+        </button>
+        <button className="linkrow" onClick={p.onOpenLook}>
+          <span className="ic"><Icon name="spark" size={18} /></span>
+          <span className="t">Оформление<small>{THEME_LABEL[getPrefs().theme]}{getPrefs().chocolate ? ' · рулетка на главной' : ''}</small></span>
           <Icon name="chevR" size={18} />
         </button>
       </div>

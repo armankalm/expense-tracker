@@ -3,9 +3,12 @@ import { api, setUnauthorizedHandler } from './lib/api';
 import { money, monthRange } from './lib/format';
 import { Icon } from './lib/icons';
 import { dequeue, enqueue, flush, onQueueChange, pending, type NewExpense } from './lib/queue';
+import { usePrefs } from './lib/prefs';
 import { syncPush } from './lib/push';
 import { guessCategory, parseQuickLine } from './lib/quick';
+import { themeAccount, themeCategory, tt } from './lib/themed';
 import type { Account, Category, Expense, User } from './lib/types';
+import { Appearance } from './screens/Appearance';
 import { AccountPicker } from './screens/AccountPicker';
 import { Accounts, NewAccount } from './screens/Accounts';
 import { AddSheet, visibleTo, type SheetResult } from './screens/AddSheet';
@@ -42,7 +45,8 @@ export function App() {
   return <Main me={user} onLogout={() => setUser(null)} />;
 }
 
-type View = 'home' | 'inbox' | 'stats' | 'accounts' | 'cats' | 'reminders';
+type View = 'home' | 'inbox' | 'stats' | 'accounts' | 'cats' | 'reminders' | 'look';
+const SUBVIEWS: View[] = ['cats', 'reminders', 'look'];
 
 function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
   const [view, setViewState] = useState<View>(() =>
@@ -59,20 +63,23 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
   const [queue, setQueue] = useState(pending);
   const [cats, setCats] = useState<Record<string, Category[]>>({});
   const [reminders, setReminders] = useState<RemindersInfo | null>(null);
-  const [sheet, setSheet] = useState<{ editing?: Expense } | null>(() =>
+  const [sheet, setSheet] = useState<{ editing?: Expense; presetNote?: string } | null>(() =>
     new URLSearchParams(location.search).has('add') ? {} : null);
   const [toast, setToast] = useState<ToastData | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
 
-  const setView = (v: View) => { setBackTo(view === 'cats' || view === 'reminders' ? backTo : view); setViewState(v); window.scrollTo(0, 0); };
+  const prefs = usePrefs();
+  const setView = (v: View) => { setBackTo(SUBVIEWS.includes(view) ? backTo : view); setViewState(v); window.scrollTo(0, 0); };
   const setAccountId = (id: string) => { localStorage.setItem('account', id); setAccountIdState(id); };
   const account = accounts?.find((a) => a.id === accountId) ?? accounts?.[0] ?? null;
 
   const loadCats = useCallback(async (id: string, force = false) => {
     if (!force && cats[id]) return cats[id];
     const r = await api<{ categories: Category[] }>('/categories', { query: { accountId: id } });
-    setCats((c) => ({ ...c, [id]: r.categories }));
-    return r.categories;
+    // тема меняет подписи и цвета категорий только на экране (lib/themed.ts)
+    const list = r.categories.map(themeCategory);
+    setCats((c) => ({ ...c, [id]: list }));
+    return list;
   }, [cats]);
 
   const loadSeq = useRef(0);
@@ -81,7 +88,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
     const range = monthRange(month);
     const r = await api<{ accounts: Account[] }>('/accounts', { query: range });
     if (seq !== loadSeq.current) return;
-    setAccounts(r.accounts);
+    setAccounts(r.accounts.map(themeAccount));
     const current = r.accounts.find((a) => a.id === accountId) ?? r.accounts[0];
     if (!current) return;
     const [ex, cs, ib] = await Promise.all([
@@ -92,11 +99,20 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
     if (seq !== loadSeq.current) return;
     setExpenses(ex.expenses);
     setInbox(ib.items);
-    setCats((c) => ({ ...c, [current.id]: cs.categories }));
+    setCats((c) => ({ ...c, [current.id]: cs.categories.map(themeCategory) }));
   }, [month, accountId]);
   const refresh = () => void reload().catch(() => {});
 
   useEffect(() => { refresh(); }, [reload]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Сменили стиль: категории и счета перечитываем, чтобы подписи и цвета взяли новую тему
+  const themeRef = useRef(prefs.theme);
+  useEffect(() => {
+    if (themeRef.current === prefs.theme) return;
+    themeRef.current = prefs.theme;
+    setCats({});
+    refresh();
+  }, [prefs.theme]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Устройство уже подписано на push — напоминаем серверу, чей это телефон
   useEffect(() => { void syncPush().catch(() => {}); }, [me.id]);
@@ -197,6 +213,8 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
           onConfirmAll={confirmAll}
           onEdit={(e) => !e.pending && setSheet({ editing: e })}
           onQuickAdd={quickAdd}
+          chocolate={prefs.chocolate}
+          onBuyChocolate={(half) => setSheet({ presetNote: half ? 'половинка шоколадки' : 'шоколадка' })}
         />
       )}
       {view === 'inbox' && (
@@ -223,6 +241,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
           onNewAccount={() => setNewAccountOpen(true)}
           onOpenCategories={() => setView('cats')}
           onOpenReminders={() => setView('reminders')}
+          onOpenLook={() => setView('look')}
           onSetupApplePay={() => setSetupOpen(true)}
           onLogout={async () => { await api('/auth/logout', { method: 'POST' }).catch(() => {}); onLogout(); }}
         />
@@ -230,19 +249,20 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
       {view === 'cats' && account && (
         <Categories account={account} accounts={accounts} loadCats={loadCats} onBack={() => setViewState('accounts')} onToast={setToast} />
       )}
+      {view === 'look' && <Appearance onBack={() => setViewState('accounts')} />}
       {view === 'reminders' && (
         <Reminders info={reminders} onBack={() => setViewState(backTo)} onSaved={setReminders} />
       )}
 
       <nav className={`nav ${sheet ? 'hide' : ''}`} aria-label="Разделы">
         <div className="nav-in">
-          {navBtn('home', 'Главная', 'home', ['reminders'])}
-          {navBtn('inbox', 'Входящие', 'inbox')}
+          {navBtn('home', tt('home'), 'home', ['reminders'])}
+          {navBtn('inbox', tt('inbox'), 'inbox')}
           <button className="fab" aria-label="Добавить трату" onClick={() => setSheet({})}>
             <Icon name="plus" size={30} />
           </button>
-          {navBtn('stats', 'Отчёт', 'chart')}
-          {navBtn('accounts', 'Счета', 'wallet', ['cats'])}
+          {navBtn('stats', tt('stats'), 'chart')}
+          {navBtn('accounts', tt('accounts'), 'wallet', ['cats', 'look'])}
         </div>
       </nav>
 
@@ -252,6 +272,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
           accounts={accounts}
           initialAccountId={sheet.editing?.accountId ?? account.id}
           editing={sheet.editing}
+          presetNote={sheet.presetNote}
           recent={expenses}
           loadCats={loadCats}
           onClose={() => setSheet(null)}

@@ -138,3 +138,31 @@
 
 /* Тело запроса MacroDroid в инструкции Android */
 .steps .codeblock { display: block; margin-top: 6px; white-space: pre; font-size: 12.5px; background: var(--bg); padding: 10px; border-radius: 10px; user-select: all; overflow-x: auto }
+
+/* ---------- рулетка «Купить шоколадку?» на главной ---------- */
+.choco { display: flex; align-items: center; gap: 16px; padding: 14px; margin-bottom: 14px }
+.choco-wheel { position: relative; width: 128px; height: 128px; flex-shrink: 0 }
+.choco-disc { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 3px rgba(255,255,255,.12), 0 6px 18px rgba(0,0,0,.35);
+  transition: transform 3.1s cubic-bezier(.12,.75,.15,1) }
+.choco-disc span { position: absolute; left: 50%; top: 50%; width: 44px; margin: -9px 0 0 -22px; text-align: center;
+  font-size: 11.5px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); transform-origin: 50% 50% }
+.choco-arrow { position: absolute; left: 50%; top: -6px; margin-left: -8px; width: 16px; height: 14px; z-index: 2;
+  background: var(--text); clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)) }
+.choco-hub { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; z-index: 2;
+  background: var(--sheet); border: 2px solid var(--border-strong); font-size: 24px; display: grid; place-items: center;
+  box-shadow: 0 4px 12px rgba(0,0,0,.4) }
+.choco-hub:not(:disabled):active { transform: scale(.94) }
+.choco-hub:disabled { cursor: default }
+.choco-text { display: grid; gap: 4px; min-width: 0 }
+.choco-text b { font-size: 16px; font-weight: 800 }
+.choco-text small { font-size: 12.5px; color: var(--muted); line-height: 1.4 }
+.choco-verdict { font-size: 22px; font-weight: 800 }
+.choco-verdict.yes { color: #6EE7B7 } .choco-verdict.half { color: #FCD34D } .choco-verdict.no { color: #FCA5A5 } .choco-verdict.tomorrow { color: var(--muted) }
+.choco-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px }
+.choco-acts .btn { min-height: 38px; padding: 0 12px; font-size: 13.5px }
+@media (prefers-reduced-motion: reduce) { .choco-disc { transition: none } }
+
+/* образцы цветов в выборе стиля */
+.opt .swatchrow, .swatchrow { display: flex; gap: 6px; margin-top: 8px }
+.swatchrow i { width: 22px; height: 22px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18) }
+.credits { font-size: 11.5px; color: var(--faint); line-height: 1.6; margin: 10px 2px }

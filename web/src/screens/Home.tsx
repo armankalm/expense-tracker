@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import { currencySymbol, dayLabel, money, monthName, num, plural, SOURCE_LABEL, time, tint } from '../lib/format';
-import { Icon } from '../lib/icons';
+import { GameIcon, Icon } from '../lib/icons';
+import { getPrefs } from '../lib/prefs';
+import { tt } from '../lib/themed';
 import type { Account, Category, Expense, User } from '../lib/types';
+import { Chocolate } from './Chocolate';
 import { InstallHint } from './InstallHint';
 
 type Props = {
@@ -20,6 +23,9 @@ type Props = {
   onEdit: (e: Expense) => void;
   /** Быстрая строка «кофе 1200»: вернуть текст ошибки или null */
   onQuickAdd: (text: string) => Promise<string | null>;
+  /** Рулетка «Купить шоколадку?» (Счета → Оформление) */
+  chocolate: boolean;
+  onBuyChocolate: (half: boolean) => void;
 };
 
 export const Avatar = ({ name, color, className }: { name: string; color: string; className?: string }) => (
@@ -30,6 +36,7 @@ const FALLBACK_CAT: Category = { id: '', slug: 'other', name: 'Другое', ic
 
 export function Home(p: Props) {
   const { me, account, month, expenses, categories } = p;
+  const imperium = getPrefs().theme === 'imperium';
   const cat = (id: string) => categories.find((c) => c.id === id) ?? FALLBACK_CAT;
   const member = (id: string) => account.members.find((m) => m.id === id);
   const shared = account.type === 'shared';
@@ -85,9 +92,13 @@ export function Home(p: Props) {
         </div>
       </header>
 
-      <section className="card hero" style={{ background: `linear-gradient(135deg, ${tint(account.color, 0.55)} 0%, ${tint(account.color, 0.22)} 100%), #141C2F` }}>
+      <div className={imperium ? 'home-hero-wrap' : undefined}>
+      <section className="card hero" style={{ background: imperium
+        ? `radial-gradient(120% 90% at 85% 0%, ${tint(account.color, 0.55)} 0%, transparent 60%), linear-gradient(160deg, ${tint(account.color, 0.35)}, #120c08 75%)`
+        : `linear-gradient(135deg, ${tint(account.color, 0.55)} 0%, ${tint(account.color, 0.22)} 100%), #141C2F` }}>
+        {imperium && <span className="aquila" aria-hidden="true"><GameIcon name="eagle-emblem" size={190} /></span>}
         <div className="head">
-          <span className="lbl">Потрачено в {monthName(month, 'prep')}{month.getFullYear() !== now.getFullYear() ? ` ${month.getFullYear()}` : ''}</span>
+          <span className="lbl">{imperium ? `${tt('spent')} ${monthName(month)}` : `${tt('spent')} ${monthName(month, 'prep')}`}{month.getFullYear() !== now.getFullYear() ? ` ${month.getFullYear()}` : ''}</span>
           <div className="mnav">
             <button aria-label="Прошлый месяц" onClick={() => shiftMonth(-1)}><Icon name="chevL" size={18} /></button>
             <button aria-label="Следующий месяц" disabled={isCurrentMonth} onClick={() => shiftMonth(1)}><Icon name="chevR" size={18} /></button>
@@ -112,6 +123,16 @@ export function Home(p: Props) {
             : shared ? `Синхронизировано · ${account.members.length} ${plural(account.members.length, 'участник', 'участника', 'участников')}` : 'Синхронизировано между вашими устройствами'}
         </div>
       </section>
+      {/* печать чистоты под героем — только в теме «Имперская Казна» */}
+      {imperium && (
+        <span className="purity" aria-hidden="true">
+          <span className="wax"><GameIcon name="wax-seal" size={44} /></span>
+          <span className="rib"><i /><i /></span>
+        </span>
+      )}
+      </div>
+
+      {p.chocolate && isCurrentMonth && <Chocolate budget={account.budget} spent={total} onBuy={p.onBuyChocolate} />}
 
       {p.inboxCount > 0 && (
         <div className="inboxcta">
@@ -126,7 +147,7 @@ export function Home(p: Props) {
 
       <form className="quick" onSubmit={submitQuick} autoComplete="off">
         <label htmlFor="qIn" className="sr">Быстрая строка: напишите трату</label>
-        <input id="qIn" value={quick} placeholder="Напишите: «кофе 1200» и Enter" enterKeyHint="done"
+        <input id="qIn" value={quick} placeholder={tt('quick')} enterKeyHint="done"
           onChange={(e) => { setQuick(e.target.value); setQuickErr(null); }} />
         <button className="btn pri" type="submit" aria-label="Добавить из строки"><Icon name="send" size={18} /></button>
       </form>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { money, num, plural, SOURCE_LABEL, time, tint } from '../lib/format';
 import { Icon } from '../lib/icons';
+import { tt } from '../lib/themed';
 import type { Account, Category, Expense } from '../lib/types';
 import { AccountPicker } from './AccountPicker';
 import type { ToastData } from './Toast';
@@ -28,7 +29,7 @@ export function Inbox({ items, accounts, loadCats, onChanged, onConfirmAll, onSe
   return (
     <main className="view">
       <header className="topbar">
-        <h2>Входящие</h2>
+        <h2>{tt('inbox')}</h2>
         {withAmount > 0 && (
           <button className="btn ok" disabled={busy} onClick={async () => { setBusy(true); await onConfirmAll(); setBusy(false); }}>
             <Icon name="check" size={18} /> Подтвердить все

@@ -4,12 +4,16 @@ import './screens.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { initTheme } from './lib/prefs';
 import { captureInstallPrompt } from './screens/InstallHint';
 
 captureInstallPrompt();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// Стиль из прошлого запуска включаем до первого кадра, чтобы не мигало обычное оформление
+void initTheme().catch(() => {}).finally(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});

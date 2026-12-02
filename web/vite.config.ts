@@ -31,6 +31,13 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Шрифты темы «Имперская Казна» не кладём в офлайн-кэш заранее: их качают только те, кто включил тему
+        globIgnores: ['**/alegreya-sans-*', '**/cormorant-sc-*', '**/jetbrains-mono-*'],
+        runtimeCaching: [{
+          urlPattern: /\/assets\/(alegreya-sans|cormorant-sc|jetbrains-mono)-.*\.woff2$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'theme-fonts', expiration: { maxEntries: 40, maxAgeSeconds: 365 * 864e2 } },
+        }],
         navigateFallback: '/index.html',
         // API не кешируем: данные всегда свежие, офлайн-ввод держит своя очередь
         navigateFallbackDenylist: [/^\/api\//],

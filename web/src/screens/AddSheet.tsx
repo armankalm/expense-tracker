@@ -17,6 +17,8 @@ type Props = {
   accounts: Account[];
   initialAccountId: string;
   editing?: Expense;
+  /** Заготовка комментария, например «шоколадка» из рулетки на главной */
+  presetNote?: string;
   recent: Expense[];
   loadCats: (accountId: string, force?: boolean) => Promise<Category[]>;
   onClose: () => void;
@@ -38,10 +40,10 @@ export const visibleTo = (a: Account) => (a.type === 'shared' ? `видят ${a.
  * Ввод траты как в макете: цифры → нажатие на категорию сразу сохраняет.
  * Кнопки «Сохранить» нет; ошибку исправляют через «Отменить» в тосте.
  */
-export function AddSheet({ me, accounts, initialAccountId, editing, recent, loadCats, onClose, onDone, onNewAccount }: Props) {
+export function AddSheet({ me, accounts, initialAccountId, editing, presetNote, recent, loadCats, onClose, onDone, onNewAccount }: Props) {
   const [accountId, setAccountId] = useState(initialAccountId);
   const [digits, setDigits] = useState(editing ? String(editing.amount) : '');
-  const [note, setNote] = useState(editing?.note ?? '');
+  const [note, setNote] = useState(editing?.note ?? presetNote ?? '');
   const [paidBy, setPaidBy] = useState(editing?.paidBy ?? me.id);
   const [spentAt, setSpentAt] = useState<Date | null>(null);
   const [source, setSource] = useState<'manual' | 'qr'>('manual');
