@@ -38,7 +38,7 @@
 
 ## Google Pay (Android)
 
-Отдельного API у Google Wallet нет, поэтому пересылаем уведомление об оплате. Счета → Apple Pay и Google Pay → вкладка Android → «Создать ссылку» (`/api/hooks/android/<токен>`, ключ общий с iPhone). В MacroDroid: триггер «Уведомление получено» от Google Wallet (и/или приложения банка) → действие «HTTP-запрос», POST, тело `text/plain` из трёх строк: `[app_name]`, `[notification_title]`, `[notification]`.
+Отдельного API у Google Wallet нет, поэтому пересылаем уведомление об оплате. Счета → Apple Pay и Google Pay → вкладка Android → «Создать ссылку» (`/api/hooks/android/<токен>`, ключ общий с iPhone). В MacroDroid: триггер «Уведомление получено» от Google Wallet (и/или приложения банка) → действие «HTTP-запрос», POST, тело `text/plain` из трёх строк: `[app_name]`, `[not_title]`, `[notification]`.
 Сервер достаёт сумму, валюту, магазин и карту (`api/src/lib/wallet-parse.ts`), пропускает возвраты, пополнения и коды, а одну оплату из Wallet и из банка записывает один раз. Можно прислать и готовые поля `amount`, `merchant`, `card` (JSON или форма).
 ## Бот
 

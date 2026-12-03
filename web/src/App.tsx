@@ -73,6 +73,48 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
   const setAccountId = (id: string) => { localStorage.setItem('account', id); setAccountIdState(id); };
   const account = accounts?.find((a) => a.id === accountId) ?? accounts?.[0] ?? null;
 
+  // Жест/кнопка «Назад» на Android: закрываем верхний слой (шторку, подэкран, раздел), а не выходим из приложения.
+  // Пока есть что закрывать, в истории лежит одна запись-«заглушка»; назад снимает её, и мы закрываем слой.
+  const goBack = (): boolean => {
+    if (sheet) setSheet(null);
+    else if (setupOpen) { setSetupOpen(false); refresh(); }
+    else if (newAccountOpen) setNewAccountOpen(false);
+    else if (pickerOpen) setPickerOpen(false);
+    else if (view === 'cats' || view === 'look') setViewState('accounts');
+    else if (view === 'reminders') setViewState(backTo);
+    else if (view !== 'home') setViewState('home');
+    else return false;
+    return true;
+  };
+  const canGoBack = !!(sheet || setupOpen || newAccountOpen || pickerOpen) || view !== 'home';
+  const goBackRef = useRef(goBack);
+  goBackRef.current = goBack;
+  const guard = useRef({ pushed: false, skip: false });
+
+  useEffect(() => {
+    const onPop = () => {
+      const g = guard.current;
+      if (g.skip) { g.skip = false; return; }
+      g.pushed = false;
+      goBackRef.current();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  useEffect(() => {
+    const g = guard.current;
+    if (canGoBack && !g.pushed) {
+      history.pushState({ guard: true }, '');
+      g.pushed = true;
+    } else if (!canGoBack && g.pushed) {
+      // закрыли кнопкой в интерфейсе — убираем лишнюю запись, иначе следующий «назад» ничего не сделает
+      g.pushed = false;
+      g.skip = true;
+      history.back();
+    }
+  }, [canGoBack, view, sheet, setupOpen, newAccountOpen, pickerOpen]);
+
   const loadCats = useCallback(async (id: string, force = false) => {
     if (!force && cats[id]) return cats[id];
     const r = await api<{ categories: Category[] }>('/categories', { query: { accountId: id } });

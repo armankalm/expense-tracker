@@ -18,7 +18,10 @@ const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
 const hookUrl = (token: string) => `${env.APP_URL}/api/hooks/applepay/${token}`;
 const androidUrl = (token: string) => `${env.APP_URL}/api/hooks/android/${token}`;
 
-const str = (v: unknown, max = 120) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+/** Метка MacroDroid/Tasker, которую приложение не подставило: «[not_title]», «%NTITLE» — считаем пустой */
+const UNFILLED = /^(?:\[[a-z_]+\]|%[a-z_]+)$/i;
+const str = (v: unknown, max = 120) =>
+  (typeof v === 'string' && v.trim() && !UNFILLED.test(v.trim()) ? v.trim().slice(0, max) : null);
 
 type User = typeof users.$inferSelect;
 const NO_LINK = 'Ссылка недействительна. Создайте новую в приложении: Счета → Apple Pay и Google Pay.';
@@ -34,7 +37,7 @@ async function readBody(c: Context): Promise<Record<string, unknown>> {
   if (ct.includes('form')) return { ...query, ...(await c.req.parseBody().catch(() => ({}))) };
   const raw = (await c.req.text().catch(() => '')).trim().slice(0, 2000);
   if (!raw) return query;
-  // простой текст из MacroDroid: «[app_name]\n[notification_title]\n[notification]»;
+  // простой текст из MacroDroid: «[app_name]\n[not_title]\n[notification]»;
   // две строки — заголовок и текст, одна — только текст
   const lines = raw.split(/\r?\n/);
   if (lines.length >= 3) return { ...query, app: lines[0], title: lines[1], text: lines.slice(2).join('\n') };

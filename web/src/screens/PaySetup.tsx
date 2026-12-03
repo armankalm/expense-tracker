@@ -82,7 +82,7 @@ export function PaySetup({ accounts, onClose, onTestSent }: { accounts: Account[
   };
 
   const last = status?.lastUsedAt ? new Date(status.lastUsedAt) : null;
-  const androidBody = '[app_name]\n[notification_title]\n[notification]';
+  const androidBody = '[app_name]\n[not_title]\n[notification]';
 
   return (
     <>
@@ -203,6 +203,10 @@ export function PaySetup({ accounts, onClose, onTestSent }: { accounts: Account[
                 <button className="btn ghost" style={{ marginTop: 6 }} onClick={() => copy(androidBody, 'body')}>
                   <Icon name={copied === 'body' ? 'check' : 'copy'} size={16} /> {copied === 'body' ? 'Скопировано' : 'Скопировать тело'}
                 </button>
+                <p className="note" style={{ marginTop: 6 }}>
+                  Если во «Входящих» вместо магазина видно слово в квадратных скобках — MacroDroid не узнал метку.
+                  Удалите её и вставьте заново кнопкой «…» (Магический текст) → «Заголовок уведомления».
+                </p>
               </li>
               <li>Сохраните макрос. В настройках батареи Android разрешите MacroDroid работать в фоне (без ограничений).</li>
               <li>Оплатите что-нибудь телефоном — трата появится во «Входящих».</li>
