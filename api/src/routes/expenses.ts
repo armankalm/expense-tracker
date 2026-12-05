@@ -30,12 +30,20 @@ async function ownExpense(id: string, userId: string) {
 
 export const expensesRoutes = new Hono<AppEnv>()
   .use(requireUser)
-  .get('/', validate('query', z.object({ accountId: z.uuid(), from: z.coerce.date(), to: z.coerce.date() })), async (c) => {
+  .get('/', validate('query', z.object({
+    accountId: z.uuid(), from: z.coerce.date(), to: z.coerce.date(),
+    // отчёт по одной категории / одному участнику
+    categoryId: z.uuid().optional(), paidBy: z.uuid().optional(),
+  })), async (c) => {
     const me = c.get('user');
-    const { accountId, from, to } = c.req.valid('query');
+    const { accountId, from, to, categoryId, paidBy } = c.req.valid('query');
     await getAccountFor(accountId, me.id);
     const rows = await db.select().from(expenses)
-      .where(and(eq(expenses.accountId, accountId), eq(expenses.status, 'confirmed'), gte(expenses.spentAt, from), lt(expenses.spentAt, to)))
+      .where(and(
+        eq(expenses.accountId, accountId), eq(expenses.status, 'confirmed'), gte(expenses.spentAt, from), lt(expenses.spentAt, to),
+        categoryId ? eq(expenses.categoryId, categoryId) : undefined,
+        paidBy ? eq(expenses.paidBy, paidBy) : undefined,
+      ))
       .orderBy(desc(expenses.spentAt))
       .limit(2000);
     return c.json({ expenses: rows });

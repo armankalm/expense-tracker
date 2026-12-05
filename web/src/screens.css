@@ -166,3 +166,35 @@
 .opt .swatchrow, .swatchrow { display: flex; gap: 6px; margin-top: 8px }
 .swatchrow i { width: 22px; height: 22px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18) }
 .credits { font-size: 11.5px; color: var(--faint); line-height: 1.6; margin: 10px 2px }
+
+/* Отчёт по категории */
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.kpis div { background: var(--surface-2); border-radius: 12px; padding: 8px 10px; min-width: 0 }
+.kpis span { display: block; font-size: 11.5px; color: var(--muted); font-weight: 700 }
+.kpis b { display: block; font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.mbars { display: flex; align-items: flex-end; gap: 4px; height: 96px; margin-top: 14px }
+.mbars div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0 }
+.mbars i { width: 100%; max-width: 22px; border-radius: 5px 5px 2px 2px; transition: height var(--t-slow) var(--ease-out) }
+.mbars span { font-size: 10px; color: var(--faint); font-weight: 700 }
+.toprow { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13.5px }
+.toprow + .toprow { border-top: 1px solid var(--border) }
+.toprow .ell { flex: 1; font-weight: 600 }
+.toprow small { font-size: 12px }
+.toprow b { font-size: 13px; font-weight: 800 }
+.brow.tap { width: 100%; text-align: left; border-radius: 10px }
+.brow.tap:active { background: var(--surface-2) }
+.brow.tap .go { color: var(--faint); display: flex; margin-left: -4px }
+
+/* Отчёт: дельта к прошлому месяцу, прогноз, тепловая карта */
+.dlt { display: block; font-size: 11px; font-weight: 700; color: var(--muted) }
+.dlt.up { color: #FCA5A5 } .dlt.down { color: #6EE7B7 } .dlt.new { color: #93C5FD }
+.fc .num .dlt { display: inline; font-size: 13px; margin-left: 6px }
+.fc { display: grid; gap: 4px; margin-bottom: 12px }
+.fc .lbl { font-size: 12px; color: var(--muted); font-weight: 700 }
+.fc > b { font-size: 22px; font-weight: 800 }
+.fc > span:not(.lbl) { font-size: 12.5px; font-weight: 600 }
+.fc .bad { color: #FCA5A5 } .fc .good { color: #6EE7B7 }
+.heat { display: grid; grid-template-columns: 52px repeat(7, 1fr); gap: 4px; align-items: center }
+.heat .hd { font-size: 11px; color: var(--faint); font-weight: 700; text-align: center }
+.heat .rl { font-size: 11.5px; color: var(--muted); font-weight: 700 }
+.heat i { aspect-ratio: 1; border-radius: 7px; background: var(--surface-2) }

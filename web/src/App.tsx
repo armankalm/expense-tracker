@@ -19,6 +19,7 @@ import { confirmAllToast, Inbox } from './screens/Inbox';
 import { Join } from './screens/Join';
 import { Login } from './screens/Login';
 import { Reminders, type RemindersInfo } from './screens/Reminders';
+import { CategoryReport } from './screens/CategoryReport';
 import { Report } from './screens/Report';
 import { Toast, type ToastData } from './screens/Toast';
 
@@ -45,7 +46,7 @@ export function App() {
   return <Main me={user} onLogout={() => setUser(null)} />;
 }
 
-type View = 'home' | 'inbox' | 'stats' | 'accounts' | 'cats' | 'reminders' | 'look';
+type View = 'home' | 'inbox' | 'stats' | 'catreport' | 'accounts' | 'cats' | 'reminders' | 'look';
 const SUBVIEWS: View[] = ['cats', 'reminders', 'look'];
 
 function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
@@ -66,6 +67,9 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
   const [sheet, setSheet] = useState<{ editing?: Expense; presetNote?: string } | null>(() =>
     new URLSearchParams(location.search).has('add') ? {} : null);
   const [toast, setToast] = useState<ToastData | null>(null);
+  // Отчёт → категория/участник: все траты с фильтрами; rev — перечитать после правки
+  const [catReport, setCatReport] = useState<{ categoryId: string | null; who: string | null }>({ categoryId: null, who: null });
+  const [rev, setRev] = useState(0);
   const closeToast = useCallback(() => setToast(null), []);
 
   const prefs = usePrefs();
@@ -82,6 +86,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
     else if (pickerOpen) setPickerOpen(false);
     else if (view === 'cats' || view === 'look') setViewState('accounts');
     else if (view === 'reminders') setViewState(backTo);
+    else if (view === 'catreport') setViewState('stats');
     else if (view !== 'home') setViewState('home');
     else return false;
     return true;
@@ -189,6 +194,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
   const onSheetDone = (res: SheetResult) => {
     setSheet(null);
     setToast(res.toast);
+    setRev((r) => r + 1);
     refresh();
   };
 
@@ -270,7 +276,13 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
         />
       )}
       {view === 'stats' && account && (
-        <Report account={account} accounts={accounts} month={month} expenses={expenses} categories={cats[account.id] ?? []} onPickAccount={setAccountId} />
+        <Report account={account} accounts={accounts} month={month} expenses={expenses} categories={cats[account.id] ?? []} onPickAccount={setAccountId}
+          onOpen={(categoryId, who) => { setCatReport({ categoryId, who }); setViewState('catreport'); window.scrollTo(0, 0); }} />
+      )}
+      {view === 'catreport' && account && (
+        <CategoryReport key={`${account.id}:${catReport.categoryId}:${catReport.who}`} me={me} account={account} month={month}
+          categories={cats[account.id] ?? []} categoryId={catReport.categoryId} initialWho={catReport.who} rev={rev}
+          onBack={() => setViewState('stats')} onEdit={(e) => setSheet({ editing: e })} />
       )}
       {view === 'accounts' && (
         <Accounts
@@ -303,7 +315,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
           <button className="fab" aria-label="Добавить трату" onClick={() => setSheet({})}>
             <Icon name="plus" size={30} />
           </button>
-          {navBtn('stats', tt('stats'), 'chart')}
+          {navBtn('stats', tt('stats'), 'chart', ['catreport'])}
           {navBtn('accounts', tt('accounts'), 'wallet', ['cats', 'look'])}
         </div>
       </nav>
