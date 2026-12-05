@@ -195,7 +195,6 @@ export function AddSheet({ me, accounts, initialAccountId, editing, presetNote, 
     setHint(`Из чека: ${num(r.amount)} ${sym} — выберите категорию`);
   };
 
-  const ownBadge = (c: Category) => c.ownerId && <span className="own" aria-hidden="true">своя</span>;
 
   return (
     <>
@@ -240,7 +239,6 @@ export function AddSheet({ me, accounts, initialAccountId, editing, presetNote, 
             return (
               <button key={c.id} disabled={busy} aria-label={`${c.name}${isPred ? ', подсказка' : ''}`}
                 className={`chip ${isPred ? 'pred' : ''} ${editing?.categoryId === c.id ? 'sel' : ''}`} onClick={() => save(c)}>
-                {ownBadge(c)}
                 <span className="ci" style={{ background: tint(c.color, 0.18), color: c.color }}><Icon name={c.icon} /></span>
                 <span className="ell" style={{ maxWidth: 76 }}>{c.name}</span>
               </button>
@@ -296,7 +294,6 @@ export function AddSheet({ me, accounts, initialAccountId, editing, presetNote, 
                   if (amount) void save(c);
                   else { setNewCatId(c.id); setPicker(null); setHint(`Категория: ${c.name} — введите сумму и нажмите её`); }
                 }}>
-                  {ownBadge(c)}
                   <span className="ci" style={{ background: tint(c.color, 0.18), color: c.color }}><Icon name={c.icon} /></span>
                   <span className="ell" style={{ maxWidth: 76 }}>{c.name}</span>
                 </button>

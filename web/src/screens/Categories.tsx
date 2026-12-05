@@ -122,7 +122,7 @@ export function Categories({ account, accounts, loadCats, onBack, onToast }: {
     <div key={c.id} className="crow">
       <span className="aico" style={{ background: tint(c.color, 0.18), color: c.color }}><Icon name={c.icon} size={18} /></span>
       <span className="t">
-        <b>{c.name}{c.ownerId && <em className="badge-own">своя</em>}</b>
+        <b>{c.name}</b>
         <span>{c.accountId ? `Только в «${accName(c.accountId)}»` : 'Во всех счетах'} · {c.usage ?? 0} {plural(c.usage ?? 0, 'трата', 'траты', 'трат')}</span>
       </span>
       {c.ownerId && (confirmDel === c.id ? (

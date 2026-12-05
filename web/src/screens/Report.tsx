@@ -212,7 +212,7 @@ const SLOTS = [
 
 /** «+18% ↑» к прошлому месяцу: рост — красным, снижение — зелёным */
 function Delta({ now, was }: { now: number; was: number }) {
-  if (!was) return now ? <small className="dlt new">новое</small> : null;
+  if (!was) return null;
   const pct = Math.round(((now - was) / was) * 100);
   if (pct === 0) return <small className="dlt">= 0%</small>;
   return <small className={`dlt ${pct > 0 ? 'up' : 'down'}`}>{pct > 0 ? '+' : '−'}{Math.abs(pct)}% {pct > 0 ? '↑' : '↓'}</small>;
