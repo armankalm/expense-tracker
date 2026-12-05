@@ -29,12 +29,14 @@ const pctLabel = (p: number | null) => (p === null ? '' : p === 0 ? ' (как н
 
 /**
  * Итоги прошлой недели (пн–вс) по всем счетам пользователя.
- * null — на прошлой неделе трат не было ни в одном счёте.
+ * current — текущая неделя на сегодня (для проверки, пока прошлая пуста).
+ * null — трат не было ни в одном счёте.
  */
-export async function weeklyDigest(u: UserRow): Promise<PushMessage & { text: string } | null> {
+export async function weeklyDigest(u: UserRow, current = false): Promise<PushMessage & { text: string } | null> {
   const thisMonday = weekStart(u.timezone);
-  const from = new Date(thisMonday.getTime() - 7 * 864e5);
-  const prevFrom = new Date(thisMonday.getTime() - 14 * 864e5);
+  const weekEnd = current ? new Date(thisMonday.getTime() + 7 * 864e5) : thisMonday;
+  const from = new Date(weekEnd.getTime() - 7 * 864e5);
+  const prevFrom = new Date(weekEnd.getTime() - 14 * 864e5);
 
   const sums = await db.select({
     accountId: expenses.accountId, name: accounts.name, currency: accounts.currency,
@@ -43,7 +45,7 @@ export async function weeklyDigest(u: UserRow): Promise<PushMessage & { text: st
   }).from(expenses)
     .innerJoin(accountMembers, and(eq(accountMembers.accountId, expenses.accountId), eq(accountMembers.userId, u.id)))
     .innerJoin(accounts, eq(accounts.id, expenses.accountId))
-    .where(and(eq(expenses.status, 'confirmed'), gte(expenses.spentAt, prevFrom), lt(expenses.spentAt, thisMonday)))
+    .where(and(eq(expenses.status, 'confirmed'), gte(expenses.spentAt, prevFrom), lt(expenses.spentAt, weekEnd)))
     .groupBy(expenses.accountId, accounts.name, accounts.currency);
 
   const active = sums.filter((s) => s.week > 0).sort((a, b) => b.week - a.week);
@@ -52,15 +54,15 @@ export async function weeklyDigest(u: UserRow): Promise<PushMessage & { text: st
 
   const [top] = await db.select({ name: categories.name, sum: sql<number>`sum(${expenses.amount})::float8` })
     .from(expenses).innerJoin(categories, eq(categories.id, expenses.categoryId))
-    .where(and(eq(expenses.accountId, main.accountId), eq(expenses.status, 'confirmed'), gte(expenses.spentAt, from), lt(expenses.spentAt, thisMonday)))
+    .where(and(eq(expenses.accountId, main.accountId), eq(expenses.status, 'confirmed'), gte(expenses.spentAt, from), lt(expenses.spentAt, weekEnd)))
     .groupBy(categories.name).orderBy(desc(sql`sum(${expenses.amount})`)).limit(1);
 
-  const title = `Неделя в «${main.name}»:${fmtMoney(main.week, main.currency)}${pctLabel(pct(main.week, main.prev))}`;
+  const title = `${current ? 'Эта неделя пока' : 'Неделя'} в «${main.name}»: ${fmtMoney(main.week, main.currency)}${pctLabel(pct(main.week, main.prev))}`;
   const parts: string[] = [];
   if (top) parts.push(`Больше всего — ${top.name}, ${fmtMoney(top.sum, main.currency)}.`);
   const others = active.slice(1, 3).map((a) => `${a.name} ${fmtMoney(a.week, a.currency)}`);
   if (others.length) parts.push(`Ещё: ${others.join(', ')}.`);
   parts.push('Нажмите, чтобы посмотреть итоги.');
   const body = parts.join(' ');
-  return { title, body, text: `<b>${esc(title)}</b>\n${esc(parts.slice(0, -1).join('\n'))}`, url: `/?digest=${main.accountId}`, tag: 'digest' };
+  return { title, body, text: `<b>${esc(title)}</b>\n${esc(parts.slice(0, -1).join('\n'))}`, url: `/?digest=${main.accountId}${current ? '&w=0' : ''}`, tag: 'digest' };
 }

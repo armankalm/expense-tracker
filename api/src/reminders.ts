@@ -75,9 +75,9 @@ async function sendPrompt(u: UserRow, text: string) {
   await db.update(users).set({ lastReminderAt: new Date() }).where(eq(users.id, u.id));
 }
 
-/** Итоги прошлой недели: push и/или бот. false — трат за неделю не было */
-export async function sendDigest(u: UserRow) {
-  const d = await weeklyDigest(u);
+/** Итоги прошлой недели: push и/или бот. false — трат не было. orCurrent — если прошлая пуста, прислать текущую */
+export async function sendDigest(u: UserRow, orCurrent = false) {
+  const d = (await weeklyDigest(u)) ?? (orCurrent ? await weeklyDigest(u, true) : null);
   if (!d) return false;
   const { text, ...push } = d;
   const open = appButton('Открыть итоги', push.url);

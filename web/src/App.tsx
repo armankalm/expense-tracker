@@ -56,7 +56,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
   useEffect(() => { if (digestParam.current) history.replaceState(null, '', '/'); }, []);
   const [view, setViewState] = useState<View>(() =>
     digestParam.current ? 'digest' : new URLSearchParams(location.search).has('inbox') ? 'inbox' : 'home');
-  const [digestOffset, setDigestOffset] = useState(digestParam.current ? -1 : 0);
+  const [digestOffset, setDigestOffset] = useState(digestParam.current && new URLSearchParams(location.search).get('w') !== '0' ? -1 : 0);
   const [backTo, setBackTo] = useState<View>('home');
   const [inbox, setInbox] = useState<Expense[]>([]);
   const [setupOpen, setSetupOpen] = useState(false);

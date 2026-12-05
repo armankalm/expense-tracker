@@ -97,7 +97,7 @@ export function Reminders({ info, onBack, onSaved }: { info: RemindersInfo | nul
     setDigestMsg(null);
     try {
       const r = await api<{ sent: boolean }>('/settings/digest/test', { method: 'POST' });
-      setDigestMsg(r.sent ? 'Отправили — проверьте уведомления' : 'На прошлой неделе трат не было — присылать нечего');
+      setDigestMsg(r.sent ? 'Отправили — проверьте уведомления' : 'За последние две недели трат нет — присылать нечего');
     } catch (e) {
       setDigestMsg(e instanceof Error ? e.message : 'Не получилось');
     } finally {
@@ -154,7 +154,7 @@ export function Reminders({ info, onBack, onSaved }: { info: RemindersInfo | nul
         </div>
         {s.digest && (
           <button className="btn ghost" style={{ marginTop: 10, minHeight: 40, fontSize: 13.5 }} disabled={digestBusy} onClick={testDigest}>
-            <Icon name="send" size={16} /> Прислать итоги прошлой недели сейчас
+            <Icon name="send" size={16} /> Прислать итоги недели сейчас
           </button>
         )}
         {digestMsg && <p className="muted" style={{ fontSize: 12.5, margin: '8px 2px 0' }}>{digestMsg}</p>}

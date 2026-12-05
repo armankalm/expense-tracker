@@ -46,6 +46,6 @@ export const settingsRoutes = new Hono<AppEnv>()
   })
   /** «Прислать итоги недели сейчас» — посмотреть, как выглядит */
   .post('/digest/test', async (c) => {
-    const sent = await sendDigest(c.get('user'));
+    const sent = await sendDigest(c.get('user'), true);
     return c.json({ sent });
   });
