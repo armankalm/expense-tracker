@@ -20,9 +20,11 @@ export type ReminderSettings = Partial<{
   family: boolean;
   /** Дублировать уведомления в Telegram (push на телефон приходит, если устройство подписано) */
   telegram: boolean;
+  /** Итоги прошлой недели в понедельник в 10:00 */
+  digest: boolean;
 }>;
 export const REMINDER_DEFAULTS: Required<ReminderSettings> = {
-  mode: 'smart', autoBank: true, quiet: true, skip: true, evening: true, family: false, telegram: true,
+  mode: 'smart', autoBank: true, quiet: true, skip: true, evening: true, family: false, telegram: true, digest: true,
 };
 
 export const users = pgTable('users', {

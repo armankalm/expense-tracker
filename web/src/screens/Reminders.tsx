@@ -6,7 +6,7 @@ import { disablePush, enablePush, type PushState, pushState, testPush } from '..
 
 export type ReminderMode = 'smart' | 'hourly' | 'evening' | 'off';
 export type ReminderSettings = {
-  mode: ReminderMode; autoBank: boolean; quiet: boolean; skip: boolean; evening: boolean; family: boolean; telegram: boolean;
+  mode: ReminderMode; autoBank: boolean; quiet: boolean; skip: boolean; evening: boolean; family: boolean; telegram: boolean; digest: boolean;
 };
 export type RemindersInfo = { settings: ReminderSettings; timezone: string; hasTelegram: boolean; pushEnabled: boolean; botUrl: string };
 
@@ -90,6 +90,21 @@ export function Reminders({ info, onBack, onSaved }: { info: RemindersInfo | nul
 
   const [n, txt] = s ? estimate(s) : ['', ''];
 
+  const [digestBusy, setDigestBusy] = useState(false);
+  const [digestMsg, setDigestMsg] = useState<string | null>(null);
+  const testDigest = async () => {
+    setDigestBusy(true);
+    setDigestMsg(null);
+    try {
+      const r = await api<{ sent: boolean }>('/settings/digest/test', { method: 'POST' });
+      setDigestMsg(r.sent ? 'Отправили — проверьте уведомления' : 'На прошлой неделе трат не было — присылать нечего');
+    } catch (e) {
+      setDigestMsg(e instanceof Error ? e.message : 'Не получилось');
+    } finally {
+      setDigestBusy(false);
+    }
+  };
+
   return (
     <main className="view">
       <button className="back" onClick={onBack}><Icon name="chevL" size={18} /> Назад</button>
@@ -135,7 +150,14 @@ export function Reminders({ info, onBack, onSaved }: { info: RemindersInfo | nul
           {tg('skip', 'Пропускать, если уже вносили', 'Не напоминать час после последней траты')}
           {tg('evening', 'Вечерний разбор входящих', 'В 21:00, если остались неподтверждённые')}
           {tg('family', 'Сообщать о тратах в общих счетах', 'Выключено, чтобы не спамить — всё видно в ленте')}
+          {tg('digest', 'Итоги недели', 'В понедельник в 10:00: сколько потратили, что выросло, сравнение с прошлой неделей')}
         </div>
+        {s.digest && (
+          <button className="btn ghost" style={{ marginTop: 10, minHeight: 40, fontSize: 13.5 }} disabled={digestBusy} onClick={testDigest}>
+            <Icon name="send" size={16} /> Прислать итоги прошлой недели сейчас
+          </button>
+        )}
+        {digestMsg && <p className="muted" style={{ fontSize: 12.5, margin: '8px 2px 0' }}>{digestMsg}</p>}
         <p className="muted" style={{ fontSize: 12, margin: '10px 2px' }}>Время — по часовому поясу телефона: {info?.timezone}</p>
       </>}
     </main>

@@ -22,6 +22,7 @@ import { Reminders, type RemindersInfo } from './screens/Reminders';
 import { CategoryReport } from './screens/CategoryReport';
 import { Report } from './screens/Report';
 import { Toast, type ToastData } from './screens/Toast';
+import { WeekDigest } from './screens/WeekDigest';
 
 export function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -46,12 +47,16 @@ export function App() {
   return <Main me={user} onLogout={() => setUser(null)} />;
 }
 
-type View = 'home' | 'inbox' | 'stats' | 'catreport' | 'accounts' | 'cats' | 'reminders' | 'look';
+type View = 'home' | 'inbox' | 'stats' | 'catreport' | 'digest' | 'accounts' | 'cats' | 'reminders' | 'look';
 const SUBVIEWS: View[] = ['cats', 'reminders', 'look'];
 
 function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
+  // Push «Итоги недели» открывает /?digest=<счёт>: прошлая неделя этого счёта
+  const digestParam = useRef(new URLSearchParams(location.search).get('digest'));
+  useEffect(() => { if (digestParam.current) history.replaceState(null, '', '/'); }, []);
   const [view, setViewState] = useState<View>(() =>
-    new URLSearchParams(location.search).has('inbox') ? 'inbox' : 'home');
+    digestParam.current ? 'digest' : new URLSearchParams(location.search).has('inbox') ? 'inbox' : 'home');
+  const [digestOffset, setDigestOffset] = useState(digestParam.current ? -1 : 0);
   const [backTo, setBackTo] = useState<View>('home');
   const [inbox, setInbox] = useState<Expense[]>([]);
   const [setupOpen, setSetupOpen] = useState(false);
@@ -59,7 +64,10 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
   const [newAccountOpen, setNewAccountOpen] = useState(false);
   const [month, setMonth] = useState(() => new Date());
   const [accounts, setAccounts] = useState<Account[] | null>(null);
-  const [accountId, setAccountIdState] = useState<string | null>(() => localStorage.getItem('account'));
+  const [accountId, setAccountIdState] = useState<string | null>(() => {
+    if (digestParam.current) localStorage.setItem('account', digestParam.current);
+    return localStorage.getItem('account');
+  });
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [queue, setQueue] = useState(pending);
   const [cats, setCats] = useState<Record<string, Category[]>>({});
@@ -68,7 +76,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
     new URLSearchParams(location.search).has('add') ? {} : null);
   const [toast, setToast] = useState<ToastData | null>(null);
   // Отчёт → категория/участник: все траты с фильтрами; rev — перечитать после правки
-  const [catReport, setCatReport] = useState<{ categoryId: string | null; who: string | null }>({ categoryId: null, who: null });
+  const [catReport, setCatReport] = useState<{ categoryId: string | null; who: string | null; from?: View }>({ categoryId: null, who: null });
   const [rev, setRev] = useState(0);
   const closeToast = useCallback(() => setToast(null), []);
 
@@ -86,7 +94,8 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
     else if (pickerOpen) setPickerOpen(false);
     else if (view === 'cats' || view === 'look') setViewState('accounts');
     else if (view === 'reminders') setViewState(backTo);
-    else if (view === 'catreport') setViewState('stats');
+    else if (view === 'catreport') setViewState(catReport.from ?? 'stats');
+    else if (view === 'digest') setViewState('stats');
     else if (view !== 'home') setViewState('home');
     else return false;
     return true;
@@ -277,12 +286,20 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
       )}
       {view === 'stats' && account && (
         <Report account={account} accounts={accounts} month={month} expenses={expenses} categories={cats[account.id] ?? []} onPickAccount={setAccountId}
-          onOpen={(categoryId, who) => { setCatReport({ categoryId, who }); setViewState('catreport'); window.scrollTo(0, 0); }} />
+          onOpen={(categoryId, who) => { setCatReport({ categoryId, who }); setViewState('catreport'); window.scrollTo(0, 0); }}
+          onOpenWeek={() => { setDigestOffset(0); setViewState('digest'); window.scrollTo(0, 0); }} />
+      )}
+      {view === 'digest' && account && (
+        <WeekDigest key={`${account.id}:${digestOffset}`} me={me} account={account} categories={cats[account.id] ?? []}
+          initialOffset={digestOffset} inboxCount={inbox.length}
+          onBack={() => setViewState('stats')}
+          onOpenCategory={(id) => { setCatReport({ categoryId: id, who: null, from: 'digest' }); setViewState('catreport'); window.scrollTo(0, 0); }}
+          onOpenInbox={() => setView('inbox')} />
       )}
       {view === 'catreport' && account && (
         <CategoryReport key={`${account.id}:${catReport.categoryId}:${catReport.who}`} me={me} account={account} month={month}
           categories={cats[account.id] ?? []} categoryId={catReport.categoryId} initialWho={catReport.who} rev={rev}
-          onBack={() => setViewState('stats')} onEdit={(e) => setSheet({ editing: e })} />
+          onBack={() => setViewState(catReport.from ?? 'stats')} onEdit={(e) => setSheet({ editing: e })} />
       )}
       {view === 'accounts' && (
         <Accounts
@@ -315,7 +332,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
           <button className="fab" aria-label="Добавить трату" onClick={() => setSheet({})}>
             <Icon name="plus" size={30} />
           </button>
-          {navBtn('stats', tt('stats'), 'chart', ['catreport'])}
+          {navBtn('stats', tt('stats'), 'chart', ['catreport', 'digest'])}
           {navBtn('accounts', tt('accounts'), 'wallet', ['cats', 'look'])}
         </div>
       </nav>

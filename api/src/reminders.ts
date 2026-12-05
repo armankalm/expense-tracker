@@ -1,6 +1,7 @@
 import { and, desc, eq, exists, gte, isNotNull, or, sql } from 'drizzle-orm';
 import { db } from './db/client.js';
 import { accounts, categories, expenses, pushSubscriptions, REMINDER_DEFAULTS, type ReminderSettings, users } from './db/schema.js';
+import { weeklyDigest } from './digest.js';
 import { fmtMoney } from './lib/parse.js';
 import { type PushMessage, sendPush } from './push.js';
 import { appButton, send, wantsTelegram } from './telegram.js';
@@ -17,7 +18,10 @@ function localTime(tz: string, d = new Date()) {
     return localTime('Asia/Almaty', d);
   }
   const get = (t: string) => parts.find((p) => p.type === t)!.value;
-  return { hour: Number(get('hour')), minute: Number(get('minute')), date: `${get('year')}-${get('month')}-${get('day')}` };
+  const date = `${get('year')}-${get('month')}-${get('day')}`;
+  // 0 — понедельник
+  const weekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return { hour: Number(get('hour')), minute: Number(get('minute')), date, weekday };
 }
 
 /** Начало сегодняшнего дня в часовом поясе пользователя (UTC-момент) */
@@ -71,6 +75,16 @@ async function sendPrompt(u: UserRow, text: string) {
   await db.update(users).set({ lastReminderAt: new Date() }).where(eq(users.id, u.id));
 }
 
+/** Итоги прошлой недели: push и/или бот. false — трат за неделю не было */
+export async function sendDigest(u: UserRow) {
+  const d = await weeklyDigest(u);
+  if (!d) return false;
+  const { text, ...push } = d;
+  const open = appButton('Открыть итоги', push.url);
+  await deliver(u, push, () => send(u.telegramId!, text, open ? { inline_keyboard: [[open]] } : undefined));
+  return true;
+}
+
 const lastExpenseAt = async (userId: string) => {
   const [row] = await db.select({ at: sql<Date | null>`max(${expenses.createdAt})` }).from(expenses).where(eq(expenses.createdBy, userId));
   return row?.at ? new Date(row.at) : null;
@@ -81,8 +95,7 @@ const sentToday = (userId: string, date: string) => [...sent].filter((k) => k.st
 
 async function tickUser(u: UserRow) {
   const s = reminderSettings(u);
-  if (s.mode === 'off' && !s.evening) return;
-  const { hour, minute, date } = localTime(u.timezone);
+  const { hour, minute, date, weekday } = localTime(u.timezone);
   const key = (kind: string) => `${u.id}:${kind}:${date}:${hour}:${kind === 'prompt' ? minute : ''}`;
   const once = async (kind: string, fn: () => Promise<void>) => {
     const k = key(kind);
@@ -90,6 +103,13 @@ async function tickUser(u: UserRow) {
     sent.add(k);
     await fn();
   };
+
+  // Понедельник 10:00 — итоги прошлой недели (не зависят от режима напоминаний)
+  if (s.digest && weekday === 0 && hour === 10 && minute === 0) {
+    await once('digest', async () => { await sendDigest(u); });
+    return;
+  }
+  if (s.mode === 'off' && !s.evening) return;
 
   // Вечер: итог дня (режим «Вечерний итог») или напоминание о неразобранных входящих
   if (hour === 21 && minute === 0 && (s.mode === 'evening' || s.evening)) {

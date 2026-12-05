@@ -7,7 +7,7 @@ import { env } from '../env.js';
 import { type AppEnv, requireUser } from '../lib/session.js';
 import { validate } from '../lib/validate.js';
 import { pushEnabled } from '../push.js';
-import { reminderSettings } from '../reminders.js';
+import { reminderSettings, sendDigest } from '../reminders.js';
 
 const validTz = (tz: string) => {
   try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; }
@@ -34,6 +34,7 @@ export const settingsRoutes = new Hono<AppEnv>()
     evening: z.boolean().optional(),
     family: z.boolean().optional(),
     telegram: z.boolean().optional(),
+    digest: z.boolean().optional(),
     timezone: z.string().max(64).refine(validTz, 'Неизвестный часовой пояс').optional(),
   })), async (c) => {
     const me = c.get('user');
@@ -42,4 +43,9 @@ export const settingsRoutes = new Hono<AppEnv>()
       .set({ reminders: { ...me.reminders, ...patch }, ...(timezone && { timezone }) })
       .where(eq(users.id, me.id)).returning();
     return c.json({ settings: reminderSettings(u!), timezone: u!.timezone });
+  })
+  /** «Прислать итоги недели сейчас» — посмотреть, как выглядит */
+  .post('/digest/test', async (c) => {
+    const sent = await sendDigest(c.get('user'));
+    return c.json({ sent });
   });

@@ -14,10 +14,11 @@ type Props = {
   onPickAccount: (id: string) => void;
   /** Открыть все траты категории (или участника — categoryId = null) */
   onOpen: (categoryId: string | null, who: string | null) => void;
+  onOpenWeek: () => void;
 };
 
 /** Отчёт за месяц: по категориям или «кто тратил» (для общих счетов) и итоги по всем счетам */
-export function Report({ account, accounts, month, expenses, categories, onPickAccount, onOpen }: Props) {
+export function Report({ account, accounts, month, expenses, categories, onPickAccount, onOpen, onOpenWeek }: Props) {
   const shared = account.type === 'shared' && account.members.length > 1;
   const [mode, setMode] = useState<'cat' | 'who'>('cat');
   const by = shared ? mode : 'cat';
@@ -107,6 +108,12 @@ export function Report({ account, accounts, month, expenses, categories, onPickA
           <button aria-pressed={mode === 'who'} onClick={() => setMode('who')}>Кто тратил</button>
         </div>
       )}
+
+      <button className="card wkcard" onClick={onOpenWeek}>
+        <span className="aico" style={{ background: tint(account.color, 0.2), color: account.color }}><Icon name="chart" size={18} /></span>
+        <span className="t"><b>Итоги недели</b><span>Сравнение с прошлой неделей, дни, что выросло</span></span>
+        <Icon name="chevR" size={16} />
+      </button>
 
       {(forecast || (past && prev.all > 0)) && (
         <div className="card fc">
