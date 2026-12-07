@@ -209,3 +209,6 @@
 .heat .hd { font-size: 11px; color: var(--faint); font-weight: 700; text-align: center }
 .heat .rl { font-size: 11.5px; color: var(--muted); font-weight: 700 }
 .heat i { aspect-ratio: 1; border-radius: 7px; background: var(--surface-2) }
+
+/* видеоинструкция в настройке Apple Pay */
+.howto { width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; background: #000; border: 1px solid var(--border); margin: 4px 0 14px; display: block }

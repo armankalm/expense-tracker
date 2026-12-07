@@ -151,6 +151,10 @@ export function PaySetup({ accounts, onClose, onTestSent }: { accounts: Account[
         {platform === 'ios' ? (
           <>
             <div className="sec"><h3>Настройка на iPhone</h3><span>2 минуты</span></div>
+            <video className="howto" src="/videos/applepay-setup.mp4" poster="/videos/applepay-setup.jpg"
+              controls playsInline preload="none" aria-label="Видеоинструкция: настройка «Команд» для Apple Pay">
+              <track kind="subtitles" src="/videos/applepay-setup.ru.vtt" srcLang="ru" label="Русские" default />
+            </video>
             <ol className="steps">
               <li>
                 Откройте приложение «Команды» → <b>«Автоматизация»</b> → «+» (или «Новая автоматизация»).
