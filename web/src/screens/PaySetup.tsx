@@ -82,7 +82,7 @@ export function PaySetup({ accounts, onClose, onTestSent }: { accounts: Account[
   };
 
   const last = status?.lastUsedAt ? new Date(status.lastUsedAt) : null;
-  const androidBody = '[app_name]\n[not_title]\n[notification]';
+  const androidBody = '{app_name}\n{not_title}\n{notification}';
 
   return (
     <>
@@ -193,6 +193,10 @@ export function PaySetup({ accounts, onClose, onTestSent }: { accounts: Account[
         ) : (
           <>
             <div className="sec"><h3>Настройка на Android</h3><span>5 минут</span></div>
+            <video className="howto" src="/videos/android-setup.mp4" poster="/videos/android-setup.jpg"
+              controls playsInline preload="none" aria-label="Видеоинструкция: настройка MacroDroid">
+              <track kind="subtitles" src="/videos/android-setup.ru.vtt" srcLang="ru" label="Русские" default />
+            </video>
             <ol className="steps">
               <li>
                 Проверьте, что Google Wallet показывает уведомление после оплаты: Google Wallet → профиль → «Настройки» → «Уведомления» → «Покупки» включены.
@@ -200,22 +204,27 @@ export function PaySetup({ accounts, onClose, onTestSent }: { accounts: Account[
               </li>
               <li>Установите <b>MacroDroid</b> из Google Play и дайте ему доступ к уведомлениям (приложение попросит само).</li>
               <li>
-                «Добавить макрос» → Триггер: «Уведомление» → «Уведомление получено». Выберите приложение <b>Google Wallet</b>
-                (можно добавить и приложение банка), текст — «Любой».
+                «Добавить макрос» → в блоке «Триггеры» «+» → найдите «Уведомление» → «Получено уведомление» → OK.
+                Кнопкой справа от «Все приложения» выберите приложение банка (например, <b>Kaspi.kz</b>) и/или <b>Google Кошелек</b>,
+                содержимое текста — «Любой тип» → OK.
               </li>
               <li>
-                Действие: «Веб-взаимодействие» → «HTTP-запрос». Метод — <b>POST</b>, URL — ваша ссылка.
-                Тело запроса — тип <b>text/plain</b>, текст ровно в три строки:
+                В блоке «Действия» «+» → «Взаимодействие с сетью» → «HTTP-запрос». Вкладка «Параметры запроса»: метод <b>POST</b>, URL-адрес — ваша ссылка.
+                Вкладка «Тело сообщения»: тип <b>text/plain</b>, «Текст», ровно три строки. Метки вставляйте кнопкой «…»:
+                «Имя приложения уведомления», «Заголовок уведомления», «Текст уведомления». Должно получиться так:
                 <code className="codeblock">{androidBody}</code>
                 <button className="btn ghost" style={{ marginTop: 6 }} onClick={() => copy(androidBody, 'body')}>
                   <Icon name={copied === 'body' ? 'check' : 'copy'} size={16} /> {copied === 'body' ? 'Скопировано' : 'Скопировать тело'}
                 </button>
                 <p className="note" style={{ marginTop: 6 }}>
-                  Если во «Входящих» вместо магазина видно слово в квадратных скобках — MacroDroid не узнал метку.
-                  Удалите её и вставьте заново кнопкой «…» (Магический текст) → «Заголовок уведомления».
+                  Если во «Входящих» вместо магазина видна сама метка, например {'{not_title}'}, — MacroDroid её не узнал.
+                  Удалите её и вставьте заново кнопкой «…» → «Заголовок уведомления».
                 </p>
               </li>
-              <li>Сохраните макрос. В настройках батареи Android разрешите MacroDroid работать в фоне (без ограничений).</li>
+              <li>
+                Нажмите галочку, введите название макроса и вернитесь назад — макрос сохранится.
+                Затем «Настройки» → «Приложения» → MacroDroid → «Расход заряда приложением» → включите «Разрешить использование в фоновом режиме».
+              </li>
               <li>Оплатите что-нибудь телефоном — трата появится во «Входящих».</li>
             </ol>
             <p className="note" style={{ marginTop: 12 }}>

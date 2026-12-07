@@ -18,8 +18,8 @@ const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
 const hookUrl = (token: string) => `${env.APP_URL}/api/hooks/applepay/${token}`;
 const androidUrl = (token: string) => `${env.APP_URL}/api/hooks/android/${token}`;
 
-/** Метка MacroDroid/Tasker, которую приложение не подставило: «[not_title]», «%NTITLE» — считаем пустой */
-const UNFILLED = /^(?:\[[a-z_]+\]|%[a-z_]+)$/i;
+/** Метка MacroDroid/Tasker, которую приложение не подставило: «{not_title}», «[not_title]», «%NTITLE» — считаем пустой */
+const UNFILLED = /^(?:\{[a-z_]+\}|\[[a-z_]+\]|%[a-z_]+)$/i;
 const str = (v: unknown, max = 120) =>
   (typeof v === 'string' && v.trim() && !UNFILLED.test(v.trim()) ? v.trim().slice(0, max) : null);
 
