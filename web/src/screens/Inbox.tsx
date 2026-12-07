@@ -113,7 +113,9 @@ function InboxCard({ item, accounts, loadCats, onChanged }: { item: Expense } & 
               onChange={(e) => setAmount(num(Number(e.target.value.replace(/\D/g, '') || 0)).replace(/^0$/, ''))} />}
       </div>
 
-      {item.note && <p className="inote">{item.note}</p>}
+      {item.note && (/^Команда прислала/.test(item.note)
+        ? <p className="inote warn"><Icon name="alert" size={16} /> {item.note}</p>
+        : <p className="inote">{item.note}</p>)}
       {item.duplicateOf && (
         <p className="inote warn"><Icon name="alert" size={16} /> Похоже, эту покупку уже внесли вручную. Если так — нажмите ✕.</p>
       )}

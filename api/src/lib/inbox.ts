@@ -77,6 +77,8 @@ export type IncomingPayment = {
   card: string | null;
   rawAmount?: string;
   source?: AutoSource;
+  /** Подсказка во «Входящих», например что автоматизация настроена с ошибкой */
+  hint?: string;
 };
 
 export const AUTO_SOURCES = ['applepay', 'googlepay', 'bank_push'] as const;
@@ -120,7 +122,7 @@ export async function createInboxExpense(p: IncomingPayment) {
     createdBy: p.userId,
     amount: p.amount,
     // Валюту не конвертируем: оставляем исходную сумму в комментарии, человек поправит при подтверждении
-    note: foreign ? `Оплата в ${p.currency}: ${p.rawAmount ?? p.amount}` : null,
+    note: p.hint ?? (foreign ? `Оплата в ${p.currency}: ${p.rawAmount ?? p.amount}` : null),
     source,
     status: 'inbox',
     merchant: p.merchant,

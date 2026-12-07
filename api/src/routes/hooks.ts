@@ -23,6 +23,15 @@ const UNFILLED = /^(?:\[[a-z_]+\]|%[a-z_]+)$/i;
 const str = (v: unknown, max = 120) =>
   (typeof v === 'string' && v.trim() && !UNFILLED.test(v.trim()) ? v.trim().slice(0, max) : null);
 
+/**
+ * В «Командах» вместо переменной вписали текст: пришло само название свойства («Сумма», «Продавец», «Карта»).
+ * Значение не настоящее — отбрасываем и подсказываем, как исправить.
+ */
+const LABEL = /^(?:сумма|amount|продавец|merchant|магазин|карта(?: или пропуск)?|card(?: or pass)?|входные данные команды|shortcut input|название|name)$/i;
+const SHORTCUT_TEXT_HINT = 'Команда прислала названия полей вместо данных оплаты. В «Командах» в действии «Получить содержимое URL» '
+  + 'значения справа должны быть синими переменными «Входные данные команды» → Сумма / Продавец / Карта, а не набранным текстом. '
+  + 'Подробно: Счета → Apple Pay и Google Pay.';
+
 type User = typeof users.$inferSelect;
 const NO_LINK = 'Ссылка недействительна. Создайте новую в приложении: Счета → Apple Pay и Google Pay.';
 
@@ -69,14 +78,18 @@ export const hookReceiver = new Hono()
     const user = await findByToken(c.req.param('token'));
     if (!user) return c.text(NO_LINK, 401);
     const body = await readBody(c);
-    const rawAmount = str(body.amount, 60);
+    const fields = { amount: str(body.amount, 60), merchant: str(body.merchant), card: str(body.card, 60) };
+    const typed = Object.values(fields).some((v) => v && LABEL.test(v));
+    const real = (v: string | null) => (v && !LABEL.test(v) ? v : null);
     // Иногда Команды присылают оплату без суммы — всё равно кладём во входящие, сумму введут руками
-    const parsed = parseWalletAmount(body.amount);
+    const parsed = typeof body.amount === 'number' ? parseWalletAmount(body.amount) : parseWalletAmount(real(fields.amount));
     if (parsed?.refund) return c.text('Возврат на карту — не записываем как трату');
-    return receive(c, user, {
+    const res = await receive(c, user, {
       amount: parsed?.amount ?? 0, currency: parsed?.currency ?? null,
-      merchant: str(body.merchant), card: str(body.card, 60), rawAmount: rawAmount ?? undefined, source: 'applepay',
+      merchant: real(fields.merchant), card: real(fields.card), rawAmount: real(fields.amount) ?? undefined, source: 'applepay',
+      hint: typed ? SHORTCUT_TEXT_HINT : undefined,
     });
+    return typed && res.ok ? c.text(SHORTCUT_TEXT_HINT) : res;
   })
   .post('/android/:token', rateLimit(240, 3600_000), async (c) => {
     const user = await findByToken(c.req.param('token'));
