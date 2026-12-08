@@ -104,7 +104,7 @@ export function GoalDetail({ me, accounts, goalId, depositOpen, rev, onBack, onE
       <div className="g-stats">
         <div className="card"><b className="num">{money(goal.skipsMonth, goal.currency)}</b><span>отказы от покупок в {monthName(new Date(), 'prep')}</span></div>
         {goal.deadline && !done
-          ? <div className="card"><b className="num">{money(goal.monthly ?? 0, goal.currency)}</b><span>нужно в месяц · {money(goal.weekly ?? 0, goal.currency)} в неделю</span></div>
+          ? <div className="card"><b className="num">{money(goal.monthly ?? 0, goal.currency)}</b><span>нужно в месяц</span><span className="sub num">или {money(goal.weekly ?? 0, goal.currency)} в неделю</span></div>
           : <div className="card"><b className="num">{money(goalLeft(goal), goal.currency)}</b><span>{done ? 'осталось — цель закрыта' : 'осталось, без срока'}</span></div>}
       </div>
 
@@ -165,16 +165,20 @@ function DepositSheet({ goal, initialKind, onClose, onDone, onToast }: {
 }) {
   const sheetRef = useSheetDrag(onClose);
   const estimate = goal.rate ? monthlyInterest(goal.saved, { ...goal, rate: goal.rate ?? 0 }) : 0;
+  // по умолчанию — взнос по плану на месяц (не больше остатка)
+  const left = goalLeft(goal);
+  const perMonth = goal.monthly ? Math.min(goal.monthly, left) : 0;
+  const planDefault = perMonth > 0 && !isAchieved(goal) ? String(perMonth) : '';
   const [kind, setKind] = useState<'deposit' | 'interest'>(initialKind);
-  const [value, setValue] = useState(initialKind === 'interest' ? (estimate ? String(estimate) : '') : goal.weekly && !isAchieved(goal) ? String(goal.weekly) : '');
+  const [value, setValue] = useState(initialKind === 'interest' ? (estimate ? String(estimate) : '') : planDefault);
   const [busy, setBusy] = useState(false);
   const amount = Number(value.replace(/\D/g, '') || 0);
   const quick = kind === 'interest'
     ? (estimate > 0 ? [estimate] : [])
-    : [goal.weekly, goalLeft(goal)].filter((v, i, a): v is number => !!v && v > 0 && a.indexOf(v) === i);
+    : [perMonth, goal.weekly, left].filter((v, i, a): v is number => !!v && v > 0 && v <= left && a.indexOf(v) === i);
   const switchKind = (k: 'deposit' | 'interest') => {
     setKind(k);
-    setValue(k === 'interest' ? (estimate ? String(estimate) : '') : goal.weekly && !isAchieved(goal) ? String(goal.weekly) : '');
+    setValue(k === 'interest' ? (estimate ? String(estimate) : '') : planDefault);
   };
 
   const submit = async (ev: React.FormEvent) => {
@@ -218,7 +222,7 @@ function DepositSheet({ goal, initialKind, onClose, onDone, onToast }: {
             <div className="g-chips" style={{ margin: 0, padding: 0 }}>
               {quick.map((v) => (
                 <button type="button" key={v} className="g-chip num" aria-pressed={amount === v} onClick={() => setValue(String(v))}>
-                  {kind === 'interest' ? 'Оценка за месяц' : v === goal.weekly ? 'По плану' : 'Весь остаток'} · {money(v, goal.currency)}
+                  {kind === 'interest' ? 'Оценка за месяц' : v === left ? 'Весь остаток' : v === perMonth ? 'На месяц' : 'На неделю'} · {money(v, goal.currency)}
                 </button>
               ))}
             </div>
