@@ -24,6 +24,9 @@ type Props = {
   onOpenLook: () => void;
   onSetupApplePay: () => void;
   onLogout: () => void;
+  /** Активных целей во всех счетах; null — ещё не загрузились */
+  goalsCount: number | null;
+  onOpenGoals: () => void;
 };
 
 export async function shareInvite(account: Account, url: string) {
@@ -86,6 +89,11 @@ export function Accounts(p: Props) {
 
       <div className="sec"><h3>Настройки</h3></div>
       <div className="list">
+        <button className="linkrow" onClick={p.onOpenGoals}>
+          <span className="ic"><Icon name="target" size={18} /></span>
+          <span className="t">Цели и копилки<small>{p.goalsCount ? `Активных: ${p.goalsCount} · общие и личные` : 'На что копите — общие и личные цели'}</small></span>
+          <Icon name="chevR" size={18} />
+        </button>
         <button className="linkrow" onClick={p.onOpenCategories}>
           <span className="ic"><Icon name="grid" size={18} /></span>
           <span className="t">Категории<small>{p.categories.length} всего, из них своих: {own}</small></span>

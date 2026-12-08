@@ -52,3 +52,39 @@ export type Expense = {
   /** Только на клиенте: ещё не отправлена на сервер */
   pending?: boolean;
 };
+
+/** Закрытый день: есть записанная трата (logged) или отметка «Ничего не покупал(а)» (free) */
+export type DayState = 'logged' | 'free' | null;
+export type Week = { today: string; days: { date: string; state: DayState }[]; closed: number; best: number };
+
+/** Цель-копилка. Живёт в счёте, где её создали: общая видна и пополняется всеми участниками. Отдельно от бюджета. */
+export type Goal = {
+  id: string;
+  accountId: string;
+  accountName: string;
+  accountType: 'shared' | 'personal';
+  currency: string;
+  name: string;
+  icon: string;
+  color: string;
+  target: number;
+  /** 'YYYY-MM-DD' или null — без срока */
+  deadline: string | null;
+  location: string | null;
+  createdBy: string;
+  achievedAt: string | null;
+  createdAt: string;
+  saved: number;
+  skipsMonth: number;
+  skipsMonthCount: number;
+  /** Сколько откладывать в неделю до срока; null — без срока */
+  weekly: number | null;
+  /** Впереди (+) или позади (−) графика; null — без срока */
+  ahead: number | null;
+};
+
+/** Запись цели: кто и сколько. Что именно не купили, не хранится. */
+export type GoalEntry = { id: string; userId: string; kind: 'start' | 'deposit' | 'skip'; amount: number; createdAt: string };
+
+export type SkipPreset = { categoryId: string; amount: number; name: string; icon: string; color: string };
+export type GoalHints = { presets: SkipPreset[]; cushion: number | null };

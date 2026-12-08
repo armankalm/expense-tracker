@@ -2,6 +2,8 @@ import { and, desc, eq, exists, gte, isNotNull, or, sql } from 'drizzle-orm';
 import { db } from './db/client.js';
 import { accounts, categories, expenses, pushSubscriptions, REMINDER_DEFAULTS, type ReminderSettings, users } from './db/schema.js';
 import { weeklyDigest } from './digest.js';
+import { noSpendToday } from './lib/days.js';
+import { nearestGoal, weeklyPlan } from './lib/goals.js';
 import { fmtMoney } from './lib/parse.js';
 import { type PushMessage, sendPush } from './push.js';
 import { appButton, send, wantsTelegram } from './telegram.js';
@@ -58,30 +60,61 @@ async function deliver(u: UserRow, push: PushMessage, telegram: () => Promise<un
   if (u.telegramId && (pushed === 0 || wantsTelegram(u))) await telegram();
 }
 
-/** text — одна или несколько строк; последняя строка — вопрос, она же заголовок push */
-async function sendPrompt(u: UserRow, text: string) {
+/**
+ * text — одна или несколько строк; последняя строка — вопрос, она же заголовок push.
+ * goalButton — в боте кнопка «Не купил — в цель» (открывает приложение со шторкой «Не купил»).
+ */
+async function sendPrompt(u: UserRow, text: string, goalButton = false) {
   const lines = text.split('\n');
   await deliver(u, {
     title: lines.at(-1)!,
     body: lines.length > 1 ? lines.slice(0, -1).join(' ') : 'Нажмите, чтобы записать трату',
     url: '/?add=1', tag: 'reminder',
-    actions: [{ action: 'open', title: 'Записать' }, { action: 'dismiss', title: 'Ничего не покупал(а)' }],
+    actions: [{ action: 'open', title: 'Записать' }, { action: 'nospend', title: 'Ничего не покупал(а)' }],
   }, async () => {
     const quick = await quickButtons(u);
+    const skipButton = appButton('Не купил — в цель', '/?skip=1');
     await send(u.telegramId!, `${text}\n\nНажмите кнопку или ответьте сообщением, например: <code>такси 2500</code>`, {
-      inline_keyboard: [...(quick.length ? [quick] : []), [{ text: 'Ничего не покупал(а)', callback_data: 'n:' }]],
+      inline_keyboard: [
+        ...(quick.length ? [quick] : []),
+        [{ text: 'Ничего не покупал(а)', callback_data: 'n:' }],
+        ...(goalButton && skipButton ? [[skipButton]] : []),
+      ],
     });
   });
   await db.update(users).set({ lastReminderAt: new Date() }).where(eq(users.id, u.id));
 }
 
-/** Итоги прошлой недели: push и/или бот. false — трат не было. orCurrent — если прошлая пуста, прислать текущую */
+const esc = (t: string) => t.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]!);
+
+/**
+ * Итоги прошлой недели и взнос в цели по плану — одним сообщением в понедельник, без отдельного уведомления.
+ * false — прислать нечего (трат не было и взносов по плану нет). orCurrent — если прошлая неделя пуста, прислать текущую.
+ */
 export async function sendDigest(u: UserRow, orCurrent = false) {
   const d = (await weeklyDigest(u)) ?? (orCurrent ? await weeklyDigest(u, true) : null);
-  if (!d) return false;
-  const { text, ...push } = d;
-  const open = appButton('Открыть итоги', push.url);
-  await deliver(u, push, () => send(u.telegramId!, text, open ? { inline_keyboard: [[open]] } : undefined));
+  const plan = (await weeklyPlan(u)).slice(0, 2);
+  if (!d && !plan.length) return false;
+
+  const goalLine = plan.length
+    ? `По плану в ${plan.map((g) => `«${g.name}» — ${fmtMoney(g.weekly!, g.currency)}`).join(', в ')}. Отметьте, когда отложите.`
+    : '';
+  const goalUrl = plan[0] ? `/?goal=${plan[0].id}&deposit=1` : undefined;
+  const push: PushMessage = d
+    ? {
+      title: plan.length ? `${d.title} · взнос в цели` : d.title,
+      body: plan.length ? `${d.body.replace(/\s*Нажмите, чтобы посмотреть итоги\.$/, '')} ${goalLine}` : d.body,
+      url: d.url, tag: 'digest',
+    }
+    : { title: 'Взнос в цели на эту неделю', body: goalLine, url: goalUrl, tag: 'digest' };
+  if (goalUrl) {
+    push.actions = [{ action: 'goal', title: 'Отметить взнос' }, ...(d ? [{ action: 'open', title: 'Итоги недели' }] : [])];
+    push.actionUrls = { goal: goalUrl };
+  }
+  const text = [d?.text, goalLine && esc(goalLine)].filter(Boolean).join('\n\n');
+  const buttons = [d ? appButton('Открыть итоги', d.url) : null, goalUrl ? appButton('Отметить взнос', goalUrl) : null]
+    .filter((b): b is NonNullable<typeof b> => b !== null);
+  await deliver(u, push, () => send(u.telegramId!, text, buttons.length ? { inline_keyboard: [buttons] } : undefined));
   return true;
 }
 
@@ -117,14 +150,21 @@ async function tickUser(u: UserRow) {
       const [inbox] = await db.select({ n: sql<number>`count(*)::int` }).from(expenses)
         .where(and(eq(expenses.createdBy, u.id), eq(expenses.status, 'inbox')));
       const lines: string[] = [];
-      if (s.mode === 'evening') {
+      // день уже закрыт «Ничего не покупал(а)» — итог дня не спрашиваем, о входящих всё равно напомним
+      const dayClosed = s.mode === 'evening' && await noSpendToday(u);
+      if (s.mode === 'evening' && !dayClosed) {
         const [today] = await db.select({ sum: sql<number>`coalesce(sum(${expenses.amount}),0)::float8`, n: sql<number>`count(*)::int` })
           .from(expenses).where(and(eq(expenses.paidBy, u.id), eq(expenses.status, 'confirmed'), gte(expenses.spentAt, startOfLocalDay(u.timezone))));
         lines.push(`Итог дня: ${today!.n ? `${today!.n} трат на ${fmtMoney(today!.sum)}` : 'трат не записано'}.`);
       }
       if (inbox!.n) lines.push(`Во «Входящих» ждут разбора: ${inbox!.n}.`);
       if (!lines.length) return;
-      if (s.mode === 'evening') return sendPrompt(u, `${lines.join('\n')}\nЧто-то забыли записать?`);
+      if (s.mode === 'evening' && !dayClosed) {
+        // напоминание с названием цели работает лучше общего «что-то забыли?» (Karlan и др.)
+        const goal = await nearestGoal(u);
+        const ask = goal ? `Закройте день — до «${goal.name}» ${fmtMoney(goal.target - goal.saved, goal.currency)}` : 'Что-то забыли записать?';
+        return sendPrompt(u, `${lines.join('\n')}\n${ask}`, !!goal);
+      }
       const open = appButton('Разобрать', '/?inbox=1');
       await deliver(u, { title: 'Входящие ждут разбора', body: lines.join(' '), url: '/?inbox=1', tag: 'evening' },
         () => send(u.telegramId!, lines.join('\n'), open ? { inline_keyboard: [[open]] } : undefined));
@@ -138,6 +178,7 @@ async function tickUser(u: UserRow) {
 
   if (s.mode === 'hourly' && minute === 0) {
     if (s.skip && since(last) < 3600_000) return;
+    if (await noSpendToday(u)) return;
     await once('prompt', () => sendPrompt(u, 'Были траты за последний час?'));
   }
 
@@ -145,6 +186,7 @@ async function tickUser(u: UserRow) {
   if (s.mode === 'smart' && minute % 15 === 0 && hour >= 10) {
     if (since(last) < 3 * 3600_000 || since(u.lastReminderAt) < 3 * 3600_000) return;
     if (sentToday(u.id, date) >= 3) return;
+    if (await noSpendToday(u)) return;
     await once('prompt', () => sendPrompt(u, 'Несколько часов без трат — что-то покупали?'));
   }
 }

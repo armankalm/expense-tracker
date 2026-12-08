@@ -4,6 +4,7 @@ import { db } from './db/client.js';
 import { accountMembers, accounts, expenses, loginTokens, users } from './db/schema.js';
 import { env } from './env.js';
 import { getAccountFor, visibleCategories } from './lib/access.js';
+import { getWeek, markNoSpend } from './lib/days.js';
 import { createExpense } from './lib/expenses.js';
 import { confirmInbox, getInboxItem } from './lib/inbox.js';
 import { fmtMoney, guessCategory, parseQuickLine } from './lib/parse.js';
@@ -225,9 +226,12 @@ async function onCallback(q: CallbackQuery) {
     return;
   }
 
+  // «Ничего не покупал(а)»: закрываем день, напоминаний до конца дня больше не будет
   if (kind === 'n') {
-    await tg('answerCallbackQuery', { callback_query_id: q.id, text: 'Хорошо' });
-    await edit('Хорошо, не беспокоим. Если что-то купите — просто напишите сюда, например «кофе 1200».');
+    await markNoSpend(user);
+    const week = await getWeek(user);
+    await tg('answerCallbackQuery', { callback_query_id: q.id, text: 'День закрыт' });
+    await edit(`✓ День закрыт без трат — ${week.closed} из 7 на этой неделе.\nСегодня больше не напоминаем. Если что-то купите — напишите сюда, например «кофе 1200».`);
     return;
   }
 

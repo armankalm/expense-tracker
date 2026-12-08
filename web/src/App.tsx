@@ -7,7 +7,12 @@ import { usePrefs } from './lib/prefs';
 import { syncPush } from './lib/push';
 import { guessCategory, parseQuickLine } from './lib/quick';
 import { themeAccount, themeCategory, tt } from './lib/themed';
-import type { Account, Category, Expense, User } from './lib/types';
+import { goalLeft, goalPct, isAchieved } from './lib/goals';
+import type { Account, Category, Expense, Goal, User, Week } from './lib/types';
+import { GoalDetail, type EntryResult } from './screens/GoalDetail';
+import { GoalForm } from './screens/GoalForm';
+import { Goals } from './screens/Goals';
+import { Milestone } from './screens/Milestone';
 import { Appearance } from './screens/Appearance';
 import { AccountPicker } from './screens/AccountPicker';
 import { Accounts, NewAccount } from './screens/Accounts';
@@ -47,15 +52,27 @@ export function App() {
   return <Main me={user} onLogout={() => setUser(null)} />;
 }
 
-type View = 'home' | 'inbox' | 'stats' | 'catreport' | 'digest' | 'accounts' | 'cats' | 'reminders' | 'look';
+type View = 'home' | 'inbox' | 'stats' | 'catreport' | 'digest' | 'accounts' | 'cats' | 'reminders' | 'look' | 'goals' | 'goal' | 'goalform';
+type GoalFormState = { editing?: Goal; template?: string; target?: number; accountId?: string; from: View };
 const SUBVIEWS: View[] = ['cats', 'reminders', 'look'];
 
 function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
   // Push «Итоги недели» открывает /?digest=<счёт>: прошлая неделя этого счёта
   const digestParam = useRef(new URLSearchParams(location.search).get('digest'));
-  useEffect(() => { if (digestParam.current) history.replaceState(null, '', '/'); }, []);
+  // Понедельничный push «Отметить взнос» → /?goal=<id>&deposit=1; бот «Не купил — в цель» → /?skip=1
+  const goalParam = useRef(new URLSearchParams(location.search).get('goal'));
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (digestParam.current || q.has('goal') || q.has('skip')) history.replaceState(null, '', '/');
+  }, []);
   const [view, setViewState] = useState<View>(() =>
-    digestParam.current ? 'digest' : new URLSearchParams(location.search).has('inbox') ? 'inbox' : 'home');
+    digestParam.current ? 'digest' : goalParam.current ? 'goal' : new URLSearchParams(location.search).has('inbox') ? 'inbox' : 'home');
+  const [goals, setGoals] = useState<Goal[] | null>(null);
+  const [goal, setGoal] = useState<{ id: string; from: View; deposit?: boolean } | null>(() =>
+    goalParam.current ? { id: goalParam.current, from: 'home', deposit: new URLSearchParams(location.search).has('deposit') } : null);
+  const [goalForm, setGoalForm] = useState<GoalFormState | null>(null);
+  const [milestone, setMilestone] = useState<{ goal: Goal; value: number; toast?: ToastData } | null>(null);
+  const closeMilestone = () => { if (milestone?.toast) setToast(milestone.toast); setMilestone(null); };
   const [digestOffset, setDigestOffset] = useState(digestParam.current && new URLSearchParams(location.search).get('w') !== '0' ? -1 : 0);
   const [backTo, setBackTo] = useState<View>('home');
   const [inbox, setInbox] = useState<Expense[]>([]);
@@ -72,9 +89,13 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
   const [queue, setQueue] = useState(pending);
   const [cats, setCats] = useState<Record<string, Category[]>>({});
   const [reminders, setReminders] = useState<RemindersInfo | null>(null);
-  const [sheet, setSheet] = useState<{ editing?: Expense; presetNote?: string } | null>(() =>
-    new URLSearchParams(location.search).has('add') ? {} : null);
+  const [sheet, setSheet] = useState<{ editing?: Expense; presetNote?: string; mode?: 'skip'; goalId?: string } | null>(() => {
+    const q = new URLSearchParams(location.search);
+    return q.has('skip') ? { mode: 'skip' } : q.has('add') ? {} : null;
+  });
   const [toast, setToast] = useState<ToastData | null>(null);
+  const [week, setWeek] = useState<Week | null>(null);
+  const [weekBusy, setWeekBusy] = useState(false);
   // Отчёт → категория/участник: все траты с фильтрами; rev — перечитать после правки
   const [catReport, setCatReport] = useState<{ categoryId: string | null; who: string | null; from?: View }>({ categoryId: null, who: null });
   const [rev, setRev] = useState(0);
@@ -87,8 +108,28 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
 
   // Жест/кнопка «Назад» на Android: закрываем верхний слой (шторку, подэкран, раздел), а не выходим из приложения.
   // Пока есть что закрывать, в истории лежит одна запись-«заглушка»; назад снимает её, и мы закрываем слой.
+  // Цели: список → цель → форма; назад возвращает туда, откуда пришли
+  const openGoals = () => setView('goals');
+  const openGoal = (id: string, opts: { deposit?: boolean } = {}) => {
+    setGoal({ id, from: view === 'goalform' ? goalForm?.from ?? 'goals' : view, deposit: opts.deposit });
+    setViewState('goal');
+    window.scrollTo(0, 0);
+  };
+  const openGoalForm = (f: Omit<GoalFormState, 'from'>) => {
+    setGoalForm({ ...f, from: view });
+    setViewState('goalform');
+    window.scrollTo(0, 0);
+  };
+  const closeGoalForm = () => { setViewState(goalForm?.from ?? 'goals'); setGoalForm(null); };
+  const goalBack = () => setViewState(goal?.from && goal.from !== 'goal' ? goal.from : 'goals');
+  const goalsBack = () => setViewState(backTo === 'goals' || backTo === 'goal' || backTo === 'goalform' ? 'home' : backTo);
+
   const goBack = (): boolean => {
-    if (sheet) setSheet(null);
+    if (milestone) closeMilestone();
+    else if (sheet) setSheet(null);
+    else if (view === 'goalform') closeGoalForm();
+    else if (view === 'goal') goalBack();
+    else if (view === 'goals') goalsBack();
     else if (setupOpen) { setSetupOpen(false); refresh(); }
     else if (newAccountOpen) setNewAccountOpen(false);
     else if (pickerOpen) setPickerOpen(false);
@@ -100,7 +141,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
     else return false;
     return true;
   };
-  const canGoBack = !!(sheet || setupOpen || newAccountOpen || pickerOpen) || view !== 'home';
+  const canGoBack = !!(milestone || sheet || setupOpen || newAccountOpen || pickerOpen) || view !== 'home';
   const goBackRef = useRef(goBack);
   goBackRef.current = goBack;
   const guard = useRef({ pushed: false, skip: false });
@@ -127,7 +168,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
       g.skip = true;
       history.back();
     }
-  }, [canGoBack, view, sheet, setupOpen, newAccountOpen, pickerOpen]);
+  }, [canGoBack, view, sheet, setupOpen, newAccountOpen, pickerOpen, milestone]);
 
   const loadCats = useCallback(async (id: string, force = false) => {
     if (!force && cats[id]) return cats[id];
@@ -147,13 +188,18 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
     setAccounts(r.accounts.map(themeAccount));
     const current = r.accounts.find((a) => a.id === accountId) ?? r.accounts[0];
     if (!current) return;
-    const [ex, cs, ib] = await Promise.all([
+    const [ex, cs, ib, wk, gs] = await Promise.all([
       api<{ expenses: Expense[] }>('/expenses', { query: { accountId: current.id, ...range } }),
       api<{ categories: Category[] }>('/categories', { query: { accountId: current.id } }),
       api<{ items: Expense[] }>('/inbox'),
+      // неделя «X из 7» и цели не должны ломать загрузку главной
+      api<Week>('/days', { query: { tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }).catch(() => null),
+      api<{ goals: Goal[] }>('/goals').catch(() => null),
     ]);
     if (seq !== loadSeq.current) return;
     setExpenses(ex.expenses);
+    if (wk) setWeek(wk);
+    if (gs) setGoals(gs.goals);
     setInbox(ib.items);
     setCats((c) => ({ ...c, [current.id]: cs.categories.map(themeCategory) }));
   }, [month, accountId]);
@@ -200,10 +246,30 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
     return [...local, ...expenses].sort((a, b) => b.spentAt.localeCompare(a.spentAt));
   }, [account, expenses, queue, month, me.id]);
 
+  // Веха закрывает экран: тост с «Отменить» показываем после неё, иначе он успеет исчезнуть под вехой
+  const showAfterMilestone = (t: ToastData, m?: { goal: Goal; value: number }) => {
+    if (m) { setToast(null); setMilestone({ ...m, toast: t }); } else setToast(t);
+  };
+
   const onSheetDone = (res: SheetResult) => {
     setSheet(null);
-    setToast(res.toast);
+    showAfterMilestone(res.toast, res.milestone);
     setRev((r) => r + 1);
+    refresh();
+  };
+
+  // Взнос из экрана цели: веха — экраном вехи, затем тост с «Отменить»
+  const onGoalEntry = (r: EntryResult, entryId: string) => {
+    showAfterMilestone({
+      text: `Взнос в «${r.goal.name}» отмечен`,
+      sub: `Теперь ${Math.floor(goalPct(r.goal))}% · ещё ${money(goalLeft(r.goal), r.goal.currency)}`,
+      undo: async () => {
+        await api(`/goals/${r.goal.id}/entries/${entryId}`, { method: 'DELETE' }).catch(() => {});
+        setToast({ text: 'Взнос отменён' });
+        setRev((x) => x + 1);
+        refresh();
+      },
+    }, r.milestone ? { goal: r.goal, value: r.milestone } : undefined);
     refresh();
   };
 
@@ -214,6 +280,24 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
       setToast({ text: 'Не получилось', sub: (e as Error).message, error: true });
     }
     refresh();
+  };
+
+  // «Ничего не покупал(а)»: день закрыт без трат, напоминаний сегодня больше не будет
+  const noSpend = async () => {
+    setWeekBusy(true);
+    try {
+      const w = await api<Week>('/days/no-spend', { method: 'POST' });
+      setWeek(w);
+      setToast({
+        text: 'День закрыт без трат',
+        sub: `${w.closed} из 7 на этой неделе`,
+        undo: async () => setWeek(await api<Week>('/days/no-spend', { method: 'DELETE' })),
+      });
+    } catch (e) {
+      setToast({ text: 'Не получилось закрыть день', sub: (e as Error).message, error: true });
+    } finally {
+      setWeekBusy(false);
+    }
   };
 
   // Быстрая строка на главной: «кофе 1200» → категория по словам, иначе «Другое»
@@ -272,7 +356,46 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
           onQuickAdd={quickAdd}
           chocolate={prefs.chocolate}
           onBuyChocolate={(half) => setSheet({ presetNote: half ? 'половинка шоколадки' : 'шоколадка' })}
+          week={week}
+          weekBusy={weekBusy}
+          onNoSpend={noSpend}
+          onAdd={() => setSheet({})}
+          goals={goals ?? []}
+          goalsLoaded={goals !== null}
+          onOpenGoal={(id) => openGoal(id)}
+          onOpenGoals={openGoals}
         />
+      )}
+      {view === 'goals' && account && (
+        <Goals me={me} accounts={accounts} currentAccount={account} goals={goals} onBack={goalsBack}
+          onOpen={(id) => openGoal(id)} onNew={(template, target) => openGoalForm({ template, target })} />
+      )}
+      {view === 'goal' && goal && (
+        <GoalDetail key={goal.id} me={me} accounts={accounts} goalId={goal.id} depositOpen={goal.deposit} rev={rev}
+          onBack={goalBack}
+          onEdit={(g) => openGoalForm({ editing: g })}
+          onSkip={(g) => setSheet({ mode: 'skip', goalId: g.id })}
+          onEntry={onGoalEntry}
+          onToast={setToast} />
+      )}
+      {view === 'goalform' && goalForm && account && (
+        <GoalForm accounts={accounts} currentAccountId={goalForm.accountId ?? account.id} editing={goalForm.editing}
+          template={goalForm.template} presetTarget={goalForm.target}
+          onClose={closeGoalForm}
+          onSaved={(g, created) => {
+            setToast({ text: created ? `Цель «${g.name}» создана` : 'Цель сохранена', sub: g.accountType === 'shared' ? `Видят и пополняют все участники «${g.accountName}»` : 'Видите только вы' });
+            setGoalForm(null);
+            setGoal({ id: g.id, from: created ? 'goals' : goal?.from ?? 'goals' });
+            setViewState('goal');
+            setRev((r) => r + 1);
+            refresh();
+          }}
+          onDeleted={(g) => {
+            setToast({ text: `Цель «${g.name}» удалена` });
+            setGoalForm(null);
+            setViewState('goals');
+            refresh();
+          }} />
       )}
       {view === 'inbox' && (
         <Inbox
@@ -314,6 +437,8 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
           onOpenReminders={() => setView('reminders')}
           onOpenLook={() => setView('look')}
           onSetupApplePay={() => setSetupOpen(true)}
+          goalsCount={goals ? goals.filter((g) => !isAchieved(g)).length : null}
+          onOpenGoals={openGoals}
           onLogout={async () => { await api('/auth/logout', { method: 'POST' }).catch(() => {}); onLogout(); }}
         />
       )}
@@ -333,7 +458,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
             <Icon name="plus" size={30} />
           </button>
           {navBtn('stats', tt('stats'), 'chart', ['catreport', 'digest'])}
-          {navBtn('accounts', tt('accounts'), 'wallet', ['cats', 'look'])}
+          {navBtn('accounts', tt('accounts'), 'wallet', ['cats', 'look', 'goals', 'goal', 'goalform'])}
         </div>
       </nav>
 
@@ -349,8 +474,13 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
           onClose={() => setSheet(null)}
           onDone={onSheetDone}
           onNewAccount={() => setNewAccountOpen(true)}
+          mode={sheet.mode}
+          goals={goals ?? []}
+          presetGoalId={sheet.goalId}
+          onCreateGoal={(accountId) => { setSheet(null); openGoalForm({ accountId }); }}
         />
       )}
+      {milestone && <Milestone goal={milestone.goal} value={milestone.value} onClose={closeMilestone} />}
       {pickerOpen && account && (
         <AccountPicker title="Счета" accounts={accounts} currentId={account.id} onPick={setAccountId}
           onNew={() => { setPickerOpen(false); setNewAccountOpen(true); }} onClose={() => setPickerOpen(false)} />

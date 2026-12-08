@@ -3,9 +3,12 @@ import { currencySymbol, dayLabel, money, monthName, num, plural, SOURCE_LABEL, 
 import { GameIcon, Icon } from '../lib/icons';
 import { getPrefs } from '../lib/prefs';
 import { tt } from '../lib/themed';
-import type { Account, Category, Expense, User } from '../lib/types';
+import { isAchieved } from '../lib/goals';
+import type { Account, Category, Expense, Goal, User, Week } from '../lib/types';
+import { GoalCard, goalSub } from './Goals';
 import { Chocolate } from './Chocolate';
 import { InstallHint } from './InstallHint';
+import { WeekDays } from './WeekDays';
 
 type Props = {
   me: User;
@@ -26,6 +29,16 @@ type Props = {
   /** Рулетка «Купить шоколадку?» (Счета → Оформление) */
   chocolate: boolean;
   onBuyChocolate: (half: boolean) => void;
+  /** Закрытые дни недели; null — ещё не загрузились или нет сети */
+  week: Week | null;
+  weekBusy: boolean;
+  onNoSpend: () => void;
+  onAdd: () => void;
+  /** Все цели; на главной — ближайшая цель этого счёта */
+  goals: Goal[];
+  goalsLoaded: boolean;
+  onOpenGoal: (id: string) => void;
+  onOpenGoals: () => void;
 };
 
 export const Avatar = ({ name, color, className }: { name: string; color: string; className?: string }) => (
@@ -49,6 +62,11 @@ export function Home(p: Props) {
 
   const left = account.budget - total;
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+  // «Можно сегодня»: остаток на утро делим на оставшиеся дни и вычитаем уже потраченное сегодня. Цели не участвуют.
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const spentToday = expenses.filter((e) => new Date(e.spentAt).getTime() >= dayStart).reduce((s, e) => s + e.amount, 0);
+  const canToday = (account.budget - (total - spentToday)) / daysLeft - spentToday;
+  const nearest = p.goals.find((g) => g.accountId === account.id && !isAchieved(g));
   const pct = account.budget ? Math.min(100, (total / account.budget) * 100) : 0;
 
   const [quick, setQuick] = useState('');
@@ -110,10 +128,19 @@ export function Home(p: Props) {
             <div className="bar" role="progressbar" aria-label="Бюджет месяца" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
               <i className={left < 0 ? 'over' : ''} style={{ width: `${pct}%` }} />
             </div>
-            <div className="meta num">
-              <span>{left < 0 ? `Перерасход ${money(-left, account.currency)}` : `Осталось ${money(left, account.currency)}`}</span>
-              {isCurrentMonth && left > 0 && <span>≈ {money(left / daysLeft, account.currency)} в день</span>}
-            </div>
+            {/* Текущий месяц — одно число на сегодня: «остаток месяца» подталкивает тратить в конце периода */}
+            {isCurrentMonth && left >= 0
+              ? (
+                <div className={`todaynum ${canToday < 0 ? 'over' : ''}`}>
+                  <span>{canToday >= 0 ? 'Можно тратить сегодня' : 'Сегодня сверх плана на'}</span>
+                  <b className="num">{money(Math.abs(canToday), account.currency)}</b>
+                </div>
+              )
+              : (
+                <div className="meta num">
+                  <span>{left < 0 ? `Перерасход ${money(-left, account.currency)}` : `Осталось ${money(left, account.currency)}`}</span>
+                </div>
+              )}
           </>
         )}
         <div className={`sync ${pendingCount ? 'wait' : ''}`}>
@@ -131,6 +158,26 @@ export function Home(p: Props) {
         </span>
       )}
       </div>
+
+      {isCurrentMonth && p.week && <WeekDays week={p.week} busy={p.weekBusy} onNoSpend={p.onNoSpend} onAdd={p.onAdd} />}
+
+      {isCurrentMonth && p.goalsLoaded && (nearest
+        ? (
+          <section>
+            <div className="sec"><h3>Ближайшая цель</h3><button className="seclink" onClick={p.onOpenGoals}>Все цели</button></div>
+            <GoalCard g={nearest} onOpen={() => p.onOpenGoal(nearest.id)} foot={<>
+              <span>Не купили в {monthName(now, 'prep')}: <b className="num">{money(nearest.skipsMonth, nearest.currency)}</b></span>
+              <span>{shared ? <span className="g-tag">{account.name}</span> : goalSub(nearest)}</span>
+            </>} />
+          </section>
+        )
+        : (
+          <button className="g-cta" onClick={p.onOpenGoals}>
+            <span className="cico" style={{ background: 'rgba(16,185,129,.16)', color: '#6EE7B7' }}><Icon name="target" /></span>
+            <span className="t"><b>На что копите?</b><span>{shared ? `Общая цель «${account.name}» — видят и пополняют все участники` : 'Поставьте цель — учёт начнёт к ней вести'}</span></span>
+            <Icon name="chevR" size={18} />
+          </button>
+        ))}
 
       {p.chocolate && isCurrentMonth && <Chocolate budget={account.budget} spent={total} onBuy={p.onBuyChocolate} />}
 

@@ -212,3 +212,132 @@
 
 /* видеоинструкция в настройке Apple Pay */
 .howto { width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; background: #000; border: 1px solid var(--border); margin: 4px 0 14px; display: block }
+
+/* неделя: «Закрыто дней: X из 7» */
+.wk { margin-top: 12px; padding: 14px }
+.wk-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap }
+.wk-h b { font-size: 14px; font-weight: 800 }
+.wk-h span { font-size: 12px; color: var(--muted); font-weight: 600 }
+.wk-days { list-style: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px }
+.wk-days li { display: grid; justify-items: center; gap: 4px; font-size: 11px; color: var(--faint); font-weight: 700 }
+.wk-days i { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--border) }
+.wk-days .logged i { background: rgba(16,185,129,.18); border-color: rgba(16,185,129,.45); color: #6EE7B7 }
+.wk-days .free i { background: rgba(59,130,246,.16); border-color: rgba(59,130,246,.45); color: #93C5FD }
+.wk-days .today i { background: transparent; border: 2px dashed #60A5FA }
+.wk-days .today span { color: var(--text) }
+.wk-days .future i { opacity: .4 }
+.wk-cta { display: flex; gap: 8px; margin-top: 12px }
+.wk-cta .btn { flex: 1; padding: 0 10px; font-size: 13.5px }
+.wk-note { margin-top: 10px; font-size: 12.5px; color: var(--muted); font-weight: 600 }
+
+/* ---------- цели и копилки ---------- */
+.todaynum { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.1) }
+.todaynum span { font-size: 12.5px; color: #DBEAFE; font-weight: 600 }
+.todaynum b { font-size: 18px; font-weight: 800; white-space: nowrap }
+.todaynum.over b { color: #FCA5A5 }
+
+.g-card { display: block; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 14px;
+  transition: background var(--t-fast), border-color var(--t-fast) }
+.g-card:active { background: var(--surface-2) }
+.g-card + .g-card { margin-top: 10px }
+.g-top { display: flex; gap: 12px; align-items: center }
+.g-cover { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex-shrink: 0 }
+.g-top .t { flex: 1; min-width: 0 }
+.g-top .t b { display: block; font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.g-top .t span { font-size: 12px; color: var(--muted); font-weight: 600 }
+.g-pct { font-size: 15px; font-weight: 800 }
+.g-bar { height: 10px; border-radius: 6px; background: var(--surface-3); margin-top: 12px; position: relative; overflow: hidden }
+.g-bar i { display: block; height: 100%; border-radius: 6px; transition: width var(--t-slow) var(--ease-out) }
+.g-bar .tick { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(11,18,32,.7) }
+.g-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--muted) }
+.g-foot b { color: var(--text) }
+.g-tag { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--surface-3); color: var(--muted) }
+.g-total { display: flex; gap: 12px; align-items: center }
+.g-total .t { flex: 1 }
+.g-total .t span, .g-total .r span { font-size: 12.5px; color: var(--muted); font-weight: 600; display: block }
+.g-total b { font-size: 22px; font-weight: 800 }
+.g-total .r { text-align: right }
+.g-total .r b { font-size: 15px; color: #6EE7B7 }
+.g-cta { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin-top: 12px; padding: 12px 14px; border-radius: var(--r-lg); background: rgba(16,185,129,.08); border: 1px dashed rgba(16,185,129,.4) }
+.g-cta .t { flex: 1; min-width: 0 }
+.g-cta b { display: block; font-size: 14px }
+.g-cta span { font-size: 12px; color: var(--muted) }
+
+/* деталь цели */
+.g-hero { border-radius: 24px; padding: 18px; position: relative; overflow: hidden }
+.g-hero .big { position: absolute; right: -18px; top: -10px; opacity: .16; pointer-events: none }
+.g-hero .lbl { font-size: 13px; color: rgba(255,255,255,.85); font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap }
+.g-hero h2 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; margin-top: 2px; overflow-wrap: anywhere }
+.g-hero .sum { font-size: 32px; font-weight: 800; letter-spacing: -.03em; margin-top: 14px }
+.g-hero .sum small { font-size: 14px; color: rgba(255,255,255,.85); font-weight: 700; letter-spacing: 0 }
+.g-hero .g-bar { background: rgba(255,255,255,.22) }
+.g-hero .g-bar i { background: #fff }
+.g-marks { display: flex; justify-content: space-between; font-size: 11px; color: rgba(255,255,255,.85); font-weight: 700; margin-top: 6px }
+.g-pace { display: flex; gap: 10px; align-items: center; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.12); font-size: 13px; font-weight: 600; line-height: 1.4 }
+.g-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px }
+.g-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px }
+.g-stats .card { padding: 12px 14px }
+.g-stats b { display: block; font-size: 18px; font-weight: 800 }
+.g-stats span { font-size: 12px; color: var(--muted); font-weight: 600 }
+.g-plus { color: #6EE7B7 }
+
+/* форма цели */
+.g-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px 2px }
+.g-chips::-webkit-scrollbar { display: none }
+.g-chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); font-size: 13.5px; font-weight: 700 }
+.g-chip[aria-pressed="true"] { border-color: #60A5FA; background: rgba(59,130,246,.16) }
+.g-money { position: relative }
+.g-money .field { font-size: 20px; font-weight: 800; padding-right: 40px }
+.g-money i { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--muted); font-weight: 800 }
+.g-calc { border-radius: 16px; padding: 14px; background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.3) }
+.g-calc b { font-size: 19px; font-weight: 800; display: block }
+.g-calc span { font-size: 12.5px; color: var(--muted); font-weight: 600 }
+.g-hint { display: flex; gap: 8px; font-size: 12.5px; color: var(--muted); line-height: 1.45 }
+.g-hint svg { color: #93C5FD; margin-top: 1px }
+.g-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; width: 100%; text-align: left }
+.g-switch b { font-size: 14px; display: block }
+.g-switch small { font-size: 12px; color: var(--muted) }
+.g-tg { width: 52px; height: 32px; border-radius: 16px; background: var(--surface-3); position: relative; flex-shrink: 0; transition: background var(--t-fast) }
+.g-tg::after { content: ""; position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform var(--t-med) var(--ease-out) }
+.g-switch[aria-checked="true"] .g-tg { background: #059669 }
+.g-switch[aria-checked="true"] .g-tg::after { transform: translateX(20px) }
+
+/* шторка «Не купил» */
+.g-mode { margin: 6px 0 4px }
+.g-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px }
+.g-preset { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); text-align: left }
+.g-preset[aria-pressed="true"] { border-color: #34D399; background: rgba(16,185,129,.12) }
+.g-preset .ci { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0 }
+.g-preset b { display: block; font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.g-preset span { font-size: 12px; color: var(--muted); font-weight: 700 }
+.g-pick { display: grid; gap: 6px; margin-top: 8px }
+.g-opt { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px 6px 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); text-align: left; width: 100% }
+.g-opt[aria-checked="true"] { border-color: #60A5FA; background: rgba(59,130,246,.12) }
+.g-opt .g-cover { width: 32px; height: 32px; border-radius: 10px }
+.g-opt b { flex: 1; font-size: 14px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.g-opt span { font-size: 12px; color: var(--muted); font-weight: 700 }
+.g-radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--faint); display: grid; place-items: center; flex-shrink: 0 }
+.g-opt[aria-checked="true"] .g-radio { border-color: #60A5FA }
+.g-opt[aria-checked="true"] .g-radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #60A5FA }
+.g-lbl { display: block; font-size: 12.5px; color: var(--muted); font-weight: 700; margin: 12px 2px 0 }
+
+/* веха */
+.g-mile { position: fixed; inset: 0; z-index: 80; background: var(--bg); overflow-y: auto; animation: fade var(--t-med) }
+.g-mile .in { max-width: 420px; margin: 0 auto; padding: calc(var(--safe-top) + 16px) 22px calc(var(--safe-bottom) + 24px); text-align: center }
+.g-ring { width: 200px; height: 200px; margin: 24px auto 0; position: relative }
+.g-ring svg { width: 100%; height: 100%; transform: rotate(-90deg) }
+.g-ring .arc { transition: stroke-dashoffset 900ms var(--ease-out) }
+.g-ring .c { position: absolute; inset: 0; display: grid; place-content: center }
+.g-ring .c b { font-size: 44px; font-weight: 800; letter-spacing: -.03em; line-height: 1 }
+.g-ring .c span { font-size: 13px; color: var(--muted); font-weight: 700; margin-top: 4px }
+.g-mile h2 { font-size: 24px; font-weight: 800; letter-spacing: -.02em; margin-top: 22px }
+.g-mile p { color: var(--muted); font-size: 15px; margin: 8px auto 0; max-width: 32ch; line-height: 1.5 }
+.g-facts { display: grid; gap: 8px; margin-top: 22px; text-align: left }
+.g-fact { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); font-size: 13.5px; color: var(--muted) }
+.g-fact b { color: var(--text) }
+.g-empty { text-align: center; padding: 26px 4px 10px }
+.g-empty .big { width: 84px; height: 84px; border-radius: 28px; margin: 0 auto 16px; background: rgba(16,185,129,.14); color: #6EE7B7; display: grid; place-items: center }
+.g-empty h3 { font-size: 20px; font-weight: 800 }
+.g-empty p { color: var(--muted); font-size: 14px; margin-top: 6px; line-height: 1.5 }
+.g-tpl { display: grid; gap: 8px; margin-top: 18px; text-align: left }
+.sec .seclink { font-size: 13px; color: #93C5FD; font-weight: 700; min-height: 36px; padding: 0 2px }

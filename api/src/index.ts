@@ -8,6 +8,8 @@ import { env, isProd } from './env.js';
 import { accountsRoutes, invitesRoutes } from './routes/accounts.js';
 import { auth } from './routes/auth.js';
 import { categoriesRoutes } from './routes/categories.js';
+import { daysRoutes } from './routes/days.js';
+import { goalsRoutes } from './routes/goals.js';
 import { hookReceiver, hookSettings, inboxRoutes } from './routes/hooks.js';
 import { expensesRoutes } from './routes/expenses.js';
 import { startReminders } from './reminders.js';
@@ -36,6 +38,8 @@ const app = new Hono()
   .route('/settings/hooks', hookSettings)
   .route('/settings', settingsRoutes)
   .route('/push', pushRoutes)
+  .route('/days', daysRoutes)
+  .route('/goals', goalsRoutes)
   .post('/telegram/webhook', async (c) => {
     const secret = c.req.header('x-telegram-bot-api-secret-token') ?? '';
     if (env.TELEGRAM_MODE !== 'webhook' || !safeEqual(secret, env.TELEGRAM_WEBHOOK_SECRET)) return c.body(null, 403);

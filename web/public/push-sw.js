@@ -10,7 +10,7 @@ self.addEventListener('push', (event) => {
     tag: msg.tag,
     renotify: !!msg.tag,
     lang: 'ru',
-    data: { url: msg.url || '/', expenseId: msg.expenseId },
+    data: { url: msg.url || '/', expenseId: msg.expenseId, actionUrls: msg.actionUrls || {} },
     actions: Array.isArray(msg.actions) ? msg.actions.slice(0, 2) : [],
   };
   event.waitUntil(self.registration.showNotification(msg.title || 'Общий кошелёк', options));
@@ -31,10 +31,27 @@ async function openApp(url) {
 
 self.addEventListener('notificationclick', (event) => {
   const n = event.notification;
-  const { url, expenseId } = n.data || {};
+  const { url, expenseId, actionUrls } = n.data || {};
   n.close();
 
-  if (event.action === 'dismiss') return;
+  // «Ничего не покупал(а)» в напоминании: закрываем день. 'dismiss' — та же кнопка в уже доставленных старых пушах
+  if (event.action === 'nospend' || event.action === 'dismiss') {
+    event.waitUntil((async () => {
+      try {
+        const res = await fetch('/api/days/no-spend', { method: 'POST', credentials: 'same-origin' });
+        if (!res.ok) throw new Error(String(res.status));
+        const week = await res.json();
+        await self.registration.showNotification('День закрыт', {
+          body: `Без трат — ${week.closed} из 7 на этой неделе. Сегодня больше не напоминаем.`,
+          icon: '/icon-192.png', tag: n.tag, silent: true,
+        });
+        setTimeout(() => self.registration.getNotifications({ tag: n.tag }).then((l) => l.forEach((x) => x.close())), 4000);
+      } catch {
+        await openApp('/');
+      }
+    })());
+    return;
+  }
 
   // «✓ Категория» прямо из уведомления: подтверждаем с угаданной категорией, cookie сессии уходит сама
   if (event.action === 'confirm' && expenseId) {
@@ -55,5 +72,6 @@ self.addEventListener('notificationclick', (event) => {
     return;
   }
 
-  event.waitUntil(openApp(url));
+  // кнопка со своим адресом, например «Отметить взнос» → /?goal=…&deposit=1
+  event.waitUntil(openApp((event.action && actionUrls && actionUrls[event.action]) || url));
 });

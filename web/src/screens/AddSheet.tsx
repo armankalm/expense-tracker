@@ -4,13 +4,17 @@ import { currencySymbol, money, num, tint } from '../lib/format';
 import { Icon } from '../lib/icons';
 import { dequeue, enqueue } from '../lib/queue';
 import { guessCategory, parseQuickLine, parseReceiptQr } from '../lib/quick';
-import type { Account, Category, Expense, User } from '../lib/types';
+import { goalLeft, goalPct, isAchieved } from '../lib/goals';
+import type { Account, Category, Expense, Goal, GoalHints, SkipPreset, User } from '../lib/types';
 import { AccountPicker } from './AccountPicker';
 import { CategoryEditor } from './Categories';
+import type { EntryResult } from './GoalDetail';
+import { GoalCover } from './Goals';
 import { Avatar } from './Home';
 import type { ToastData } from './Toast';
 
-export type SheetResult = { toast: ToastData };
+/** milestone — пройденная веха цели (показать экран вехи); goalsChanged — перечитать цели */
+export type SheetResult = { toast: ToastData; milestone?: { goal: Goal; value: number }; goalsChanged?: boolean };
 
 type Props = {
   me: User;
@@ -24,6 +28,11 @@ type Props = {
   onClose: () => void;
   onDone: (r: SheetResult) => void;
   onNewAccount: () => void;
+  /** «Не купил»: сумма отказа от покупки уходит в цель счёта */
+  mode?: 'expense' | 'skip';
+  goals: Goal[];
+  presetGoalId?: string;
+  onCreateGoal: (accountId: string) => void;
 };
 
 const MAX_DIGITS = 12;
@@ -40,8 +49,11 @@ export const visibleTo = (a: Account) => (a.type === 'shared' ? `видят ${a.
  * Ввод траты как в макете: цифры → нажатие на категорию сразу сохраняет.
  * Кнопки «Сохранить» нет; ошибку исправляют через «Отменить» в тосте.
  */
-export function AddSheet({ me, accounts, initialAccountId, editing, presetNote, recent, loadCats, onClose, onDone, onNewAccount }: Props) {
+export function AddSheet({ me, accounts, initialAccountId, editing, presetNote, recent, loadCats, onClose, onDone, onNewAccount, ...p }: Props) {
   const [accountId, setAccountId] = useState(initialAccountId);
+  const [mode, setMode] = useState<'expense' | 'skip'>(editing ? 'expense' : p.mode ?? 'expense');
+  const [goalId, setGoalId] = useState<string | null>(p.presetGoalId ?? null);
+  const [presets, setPresets] = useState<SkipPreset[]>([]);
   const [digits, setDigits] = useState(editing ? String(editing.amount) : '');
   const [note, setNote] = useState(editing?.note ?? presetNote ?? '');
   const [paidBy, setPaidBy] = useState(editing?.paidBy ?? me.id);
@@ -60,6 +72,40 @@ export function AddSheet({ me, accounts, initialAccountId, editing, presetNote, 
   const sym = currencySymbol(account.currency);
 
   useEffect(() => { void loadCats(accountId).then(setCats).catch(() => setCats([])); }, [accountId, loadCats]);
+
+  // «Не купил»: цели этого счёта и частые траты — сумма в одно касание
+  const accountGoals = p.goals.filter((g) => g.accountId === accountId && !isAchieved(g));
+  const goal = accountGoals.find((g) => g.id === goalId) ?? accountGoals[0] ?? null;
+  useEffect(() => {
+    if (mode !== 'skip') return;
+    void api<GoalHints>('/goals/hints', { query: { accountId } }).then((h) => setPresets(h.presets)).catch(() => setPresets([]));
+  }, [mode, accountId]);
+
+  const saveSkip = async () => {
+    if (!amount) { setShake((n) => n + 1); setHint('Сначала введите сумму или выберите покупку'); return; }
+    if (!goal || busy) return;
+    setBusy(true);
+    const id = crypto.randomUUID();
+    try {
+      const r = await api<EntryResult>(`/goals/${goal.id}/entries`, { body: { id, kind: 'skip', amount } });
+      const g = r.goal;
+      onDone({
+        goalsChanged: true,
+        milestone: r.milestone ? { goal: g, value: r.milestone } : undefined,
+        toast: {
+          text: `+${money(amount, g.currency)} в «${g.name}»`,
+          sub: `Теперь ${Math.floor(goalPct(g))}% · ещё ${money(goalLeft(g), g.currency)}`,
+          undo: async () => {
+            await api(`/goals/${g.id}/entries/${id}`, { method: 'DELETE' }).catch(() => {});
+            onDone({ toast: { text: 'Отменено' }, goalsChanged: true });
+          },
+        },
+      });
+    } catch (e) {
+      setBusy(false);
+      onDone({ toast: { text: 'Не сохранилось', sub: (e as Error).message, error: true } });
+    }
+  };
   useEffect(() => { if (!account.members.some((m) => m.id === paidBy)) setPaidBy(me.id); }, [account, paidBy, me.id]);
 
   // Подсказка: 2 категории, которые чаще всего выбирали в это же время суток
@@ -199,7 +245,7 @@ export function AddSheet({ me, accounts, initialAccountId, editing, presetNote, 
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <section className="sheet" role="dialog" aria-modal="true" aria-label={editing ? 'Изменить трату' : 'Новая трата'}>
+      <section className="sheet" role="dialog" aria-modal="true" aria-label={editing ? 'Изменить трату' : mode === 'skip' ? 'Не купил — отложить в цель' : 'Новая трата'}>
         {sim === 'voice' && (
           <div className="overlay-sim" onClick={() => recRef.current?.stop()}>
             <div className="wave" aria-hidden="true"><i /><i /><i /><i /><i /></div>
@@ -216,20 +262,67 @@ export function AddSheet({ me, accounts, initialAccountId, editing, presetNote, 
             <span className="ell">{account.name}</span><Icon name="chevD" size={16} />
           </button>
           <div style={{ display: 'flex', gap: 6 }}>
-            {!editing && SpeechRecognition && <button className="pill" aria-label="Голосом" onClick={startVoice}><Icon name="mic" size={16} /></button>}
-            {!editing && hasBarcode && <button className="pill" aria-label="Сканировать чек" onClick={() => setSim('qr')}><Icon name="qr" size={16} /></button>}
+            {!editing && mode === 'expense' && SpeechRecognition && <button className="pill" aria-label="Голосом" onClick={startVoice}><Icon name="mic" size={16} /></button>}
+            {!editing && mode === 'expense' && hasBarcode && <button className="pill" aria-label="Сканировать чек" onClick={() => setSim('qr')}><Icon name="qr" size={16} /></button>}
             {editing && <button className="pill" aria-label="Удалить трату" onClick={remove}><Icon name="trash" size={16} /></button>}
             <button className="pill" aria-label="Закрыть" onClick={onClose}><Icon name="x" size={16} /></button>
           </div>
         </div>
 
+        {!editing && (
+          <div className="seg g-mode" role="group" aria-label="Что записать">
+            <button aria-pressed={mode === 'expense'} onClick={() => { setMode('expense'); setHint(null); }}>Трата</button>
+            <button aria-pressed={mode === 'skip'} onClick={() => { setMode('skip'); setHint(null); }}>Не купил</button>
+          </div>
+        )}
+
         <div className="amount">
           <div key={shake} className={`v num ${amount ? '' : 'zero'} ${shake ? 'shake' : ''}`} aria-live="polite">
             {num(amount)} {sym}
           </div>
-          <div className="hint">{hint ?? (amount ? 'Нажмите на категорию — трата сохранится' : 'Введите сумму, затем нажмите категорию — и готово')}</div>
+          <div className="hint">{hint ?? (mode === 'skip'
+            ? `Сумма уйдёт в цель${account.type === 'shared' ? `. Участники «${account.name}» увидят только сумму` : ''}`
+            : amount ? 'Нажмите на категорию — трата сохранится' : 'Введите сумму, затем нажмите категорию — и готово')}</div>
         </div>
 
+        {mode === 'skip' && (
+          <>
+            {presets.length > 0 && (
+              <div className="g-presets" role="group" aria-label="От чего отказались — частые траты">
+                {presets.map((pr) => (
+                  <button key={`${pr.categoryId}:${pr.amount}`} className="g-preset" aria-pressed={amount === pr.amount && note === pr.name}
+                    onClick={() => { setDigits(String(pr.amount)); setNote(pr.name); setHint(null); }}>
+                    <span className="ci" style={{ background: tint(pr.color, 0.16), color: pr.color }}><Icon name={pr.icon} size={18} /></span>
+                    <span style={{ minWidth: 0 }}><b>{pr.name}</b><span className="num">{money(pr.amount, account.currency)}</span></span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {accountGoals.length > 0 ? (
+              <>
+                <span className="g-lbl">В какую цель{account.type === 'shared' ? ` «${account.name}»` : ''}</span>
+                <div className="g-pick" role="radiogroup" aria-label="Цель">
+                  {accountGoals.map((g) => (
+                    <button key={g.id} className="g-opt" role="radio" aria-checked={goal?.id === g.id} onClick={() => setGoalId(g.id)}>
+                      <GoalCover g={g} size={17} /><b>{g.name}</b><span className="num">{Math.floor(goalPct(g))}%</span><span className="g-radio" />
+                    </button>
+                  ))}
+                </div>
+                <button className="btn ok lg full" style={{ marginTop: 12 }} disabled={busy || !goal} onClick={saveSkip}>
+                  {amount && goal ? `Отложить ${money(amount, account.currency)} в «${goal.name}»` : 'Отложить в цель'}
+                </button>
+              </>
+            ) : (
+              <div className="g-cta" style={{ marginTop: 12 }}>
+                <span className="cico" style={{ background: 'rgba(16,185,129,.16)', color: '#6EE7B7' }}><Icon name="target" /></span>
+                <span className="t"><b>В «{account.name}» пока нет целей</b><span>Поставьте цель — и отказы от покупок начнут к ней вести</span></span>
+                <button className="btn ok" onClick={() => p.onCreateGoal(accountId)}>Создать</button>
+              </div>
+            )}
+          </>
+        )}
+
+        {mode === 'expense' && <>
         <input className="field note-in" placeholder="Комментарий (необязательно)" value={note} maxLength={200}
           onChange={(e) => setNote(e.target.value)} enterKeyHint="done" />
 
@@ -261,6 +354,7 @@ export function AddSheet({ me, accounts, initialAccountId, editing, presetNote, 
             <span style={{ marginLeft: 'auto', fontSize: 12 }}>{visibleTo(account)}</span>
           </> : <><Icon name="lock" size={16} /> Личный счёт — эту трату видите только вы</>}
         </div>
+        </>}
 
         <div className="pad" aria-label="Цифры">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'].map((k) => (
