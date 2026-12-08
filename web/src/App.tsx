@@ -9,6 +9,7 @@ import { guessCategory, parseQuickLine } from './lib/quick';
 import { themeAccount, themeCategory, tt } from './lib/themed';
 import { goalLeft, goalPct, isAchieved } from './lib/goals';
 import type { Account, Category, Expense, Goal, User, Week } from './lib/types';
+import { DepositCalc, type DepositSettings } from './screens/DepositCalc';
 import { GoalDetail, type EntryResult } from './screens/GoalDetail';
 import { GoalForm } from './screens/GoalForm';
 import { Goals } from './screens/Goals';
@@ -52,7 +53,7 @@ export function App() {
   return <Main me={user} onLogout={() => setUser(null)} />;
 }
 
-type View = 'home' | 'inbox' | 'stats' | 'catreport' | 'digest' | 'accounts' | 'cats' | 'reminders' | 'look' | 'goals' | 'goal' | 'goalform';
+type View = 'home' | 'inbox' | 'stats' | 'catreport' | 'digest' | 'accounts' | 'cats' | 'reminders' | 'look' | 'goals' | 'goal' | 'goalform' | 'calc';
 type GoalFormState = { editing?: Goal; template?: string; target?: number; accountId?: string; from: View };
 const SUBVIEWS: View[] = ['cats', 'reminders', 'look'];
 
@@ -71,6 +72,8 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
   const [goal, setGoal] = useState<{ id: string; from: View; deposit?: boolean } | null>(() =>
     goalParam.current ? { id: goalParam.current, from: 'home', deposit: new URLSearchParams(location.search).has('deposit') } : null);
   const [goalForm, setGoalForm] = useState<GoalFormState | null>(null);
+  // Калькулятор вклада: из цели (goal) или сам по себе; from — куда вернуться
+  const [calc, setCalc] = useState<{ goal?: Goal; from: View } | null>(null);
   const [milestone, setMilestone] = useState<{ goal: Goal; value: number; toast?: ToastData } | null>(null);
   const closeMilestone = () => { if (milestone?.toast) setToast(milestone.toast); setMilestone(null); };
   const [digestOffset, setDigestOffset] = useState(digestParam.current && new URLSearchParams(location.search).get('w') !== '0' ? -1 : 0);
@@ -127,6 +130,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
   const goBack = (): boolean => {
     if (milestone) closeMilestone();
     else if (sheet) setSheet(null);
+    else if (view === 'calc') setViewState(calc?.from ?? 'goals');
     else if (view === 'goalform') closeGoalForm();
     else if (view === 'goal') goalBack();
     else if (view === 'goals') goalsBack();
@@ -259,13 +263,13 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
   };
 
   // Взнос из экрана цели: веха — экраном вехи, затем тост с «Отменить»
-  const onGoalEntry = (r: EntryResult, entryId: string) => {
+  const onGoalEntry = (r: EntryResult, entryId: string, kind: 'deposit' | 'interest' = 'deposit') => {
     showAfterMilestone({
-      text: `Взнос в «${r.goal.name}» отмечен`,
+      text: kind === 'interest' ? `Проценты по «${r.goal.name}» отмечены` : `Взнос в «${r.goal.name}» отмечен`,
       sub: `Теперь ${Math.floor(goalPct(r.goal))}% · ещё ${money(goalLeft(r.goal), r.goal.currency)}`,
       undo: async () => {
         await api(`/goals/${r.goal.id}/entries/${entryId}`, { method: 'DELETE' }).catch(() => {});
-        setToast({ text: 'Взнос отменён' });
+        setToast({ text: kind === 'interest' ? 'Проценты отменены' : 'Взнос отменён' });
         setRev((x) => x + 1);
         refresh();
       },
@@ -368,7 +372,23 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
       )}
       {view === 'goals' && account && (
         <Goals me={me} accounts={accounts} currentAccount={account} goals={goals} onBack={goalsBack}
-          onOpen={(id) => openGoal(id)} onNew={(template, target) => openGoalForm({ template, target })} />
+          onOpen={(id) => openGoal(id)} onNew={(template, target) => openGoalForm({ template, target })}
+          onOpenCalc={() => { setCalc({ from: 'goals' }); setViewState('calc'); window.scrollTo(0, 0); }} />
+      )}
+      {view === 'calc' && calc && account && (
+        <DepositCalc key={calc.goal?.id ?? 'free'} goal={calc.goal} currency={calc.goal?.currency ?? account.currency}
+          onBack={() => setViewState(calc.from)}
+          onApply={calc.goal ? async (st: DepositSettings) => {
+            try {
+              await api(`/goals/${calc.goal!.id}`, { method: 'PATCH', body: st });
+              setToast({ text: st.rate ? 'Ставка сохранена в цель' : 'Депозит у цели выключен', sub: 'Темп пересчитан с процентами' });
+              setRev((r) => r + 1);
+              refresh();
+              setViewState('goal');
+            } catch (e) {
+              setToast({ text: 'Не сохранилось', sub: (e as Error).message, error: true });
+            }
+          } : undefined} />
       )}
       {view === 'goal' && goal && (
         <GoalDetail key={goal.id} me={me} accounts={accounts} goalId={goal.id} depositOpen={goal.deposit} rev={rev}
@@ -376,6 +396,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
           onEdit={(g) => openGoalForm({ editing: g })}
           onSkip={(g) => setSheet({ mode: 'skip', goalId: g.id })}
           onEntry={onGoalEntry}
+          onOpenCalc={(g) => { setCalc({ goal: g, from: 'goal' }); setViewState('calc'); window.scrollTo(0, 0); }}
           onToast={setToast} />
       )}
       {view === 'goalform' && goalForm && account && (
@@ -458,7 +479,7 @@ function Main({ me, onLogout }: { me: User; onLogout: () => void }) {
             <Icon name="plus" size={30} />
           </button>
           {navBtn('stats', tt('stats'), 'chart', ['catreport', 'digest'])}
-          {navBtn('accounts', tt('accounts'), 'wallet', ['cats', 'look', 'goals', 'goal', 'goalform'])}
+          {navBtn('accounts', tt('accounts'), 'wallet', ['cats', 'look', 'goals', 'goal', 'goalform', 'calc'])}
         </div>
       </nav>
 

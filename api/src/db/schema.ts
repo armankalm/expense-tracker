@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint, boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
+  bigint, boolean, date, doublePrecision, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
 const ts = () => timestamp({ withTimezone: true });
@@ -194,14 +194,25 @@ export const goals = pgTable('goals', {
   deadline: date({ mode: 'string' }),
   /** Где лежат деньги: «Kaspi Депозит», «наличные» — только подпись */
   location: text(),
+  /** Депозит: % годовых; null — деньги лежат без процентов. Расчёт — lib/compound.ts */
+  rate: doublePrecision(),
+  /** Капитализация процентов: daily | monthly | quarterly | yearly */
+  capitalization: text().$type<'daily' | 'monthly' | 'quarterly' | 'yearly'>().notNull().default('monthly'),
+  /** true — проценты прибавляются к вкладу (сложный процент); false — выплачиваются */
+  reinvest: boolean().notNull().default(true),
+  /** % налога с вознаграждения по вкладу */
+  taxPct: doublePrecision().notNull().default(0),
   createdBy: uuid().notNull().references(() => users.id),
   /** Когда накоплено 100%; снимается, если запись отменили */
   achievedAt: ts(),
   createdAt: ts().notNull().defaultNow(),
 }, (t) => [index('goals_account_idx').on(t.accountId)]);
 
-/** start — накопления на момент создания; deposit — взнос; skip — «Не купил»: сумма отказа от покупки (что именно не купили, не храним) */
-export const goalEntryKind = pgEnum('goal_entry_kind', ['start', 'deposit', 'skip']);
+/**
+ * start — накопления на момент создания; deposit — взнос; skip — «Не купил»: сумма отказа от покупки (что именно не купили, не храним);
+ * interest — проценты по депозиту, которые начислил банк (отмечает человек)
+ */
+export const goalEntryKind = pgEnum('goal_entry_kind', ['start', 'deposit', 'skip', 'interest']);
 
 export const goalEntries = pgTable('goal_entries', {
   /** UUID создаёт клиент: повтор запроса не создаёт дубль, «Отменить» знает, что удалять */

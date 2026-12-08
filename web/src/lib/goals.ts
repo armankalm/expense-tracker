@@ -1,4 +1,5 @@
 import { plural } from './format';
+import type { Capitalization } from './compound';
 import type { Goal } from './types';
 
 export const MILESTONES = [25, 50, 75, 100] as const;
@@ -49,3 +50,20 @@ export function weeksUntil(day: string) {
 export function weeksLabel(n: number) {
   return `${n} ${plural(n, 'неделя', 'недели', 'недель')}`;
 }
+
+export const CAP_LABEL: Record<Capitalization, string> = { daily: 'ежедневно', monthly: 'ежемесячно', quarterly: 'ежеквартально', yearly: 'раз в год' };
+/** Короткие подписи для переключателя «Капитализация процентов» — длинные рвутся на узком экране */
+export const CAP_SHORT: Record<Capitalization, string> = { daily: 'День', monthly: 'Месяц', quarterly: 'Квартал', yearly: 'Год' };
+
+/** «14,5%» */
+export const pctLabel = (v: number) => `${v.toLocaleString('ru-RU', { maximumFractionDigits: 2 })}%`;
+
+/** «Депозит 14,5% · капитализация ежемесячно» или «… · проценты выплачиваются» */
+export const depositLabel = (g: Pick<Goal, 'rate' | 'capitalization' | 'reinvest'>) =>
+  g.rate ? `Депозит ${pctLabel(g.rate)} · ${g.reinvest ? `капитализация ${CAP_LABEL[g.capitalization]}` : 'проценты выплачиваются'}` : '';
+
+/** «14,5» / «14.5» → 14.5; пусто → null */
+export const parseRate = (s: string) => {
+  const v = Number(s.replace(',', '.').replace(/[^\d.]/g, ''));
+  return s.trim() && Number.isFinite(v) ? Math.min(100, v) : null;
+};

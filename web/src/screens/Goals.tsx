@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { money, monthName, num, tint } from '../lib/format';
-import { deadlineLabel, GOAL_TEMPLATES, goalLeft, goalPct, isAchieved } from '../lib/goals';
+import { deadlineLabel, GOAL_TEMPLATES, goalLeft, goalPct, isAchieved, pctLabel } from '../lib/goals';
 import { Icon } from '../lib/icons';
 import type { Account, Goal, GoalHints, User } from '../lib/types';
 import { Avatar } from './Home';
@@ -14,7 +14,8 @@ export const GoalCover = ({ g, size = 22 }: { g: Pick<Goal, 'icon' | 'color'>; s
 
 /** Подпись темпа: «до 1 мая · 18 000 ₸ в неделю» или «без срока» */
 export const goalSub = (g: Goal) =>
-  g.deadline ? `до ${deadlineLabel(g.deadline)}${g.weekly ? ` · ${money(g.weekly, g.currency)} в неделю` : ''}` : 'без срока';
+  (g.deadline ? `до ${deadlineLabel(g.deadline)}${g.weekly ? ` · ${money(g.weekly, g.currency)} в неделю` : ''}` : 'без срока')
+  + (g.rate ? ` · ${pctLabel(g.rate)}` : '');
 
 /** Карточка цели: прогресс с отметками 25/50/75%. foot — нижняя строка (на главной — отказы в этом месяце) */
 export function GoalCard({ g, onOpen, foot }: { g: Goal; onOpen: () => void; foot?: React.ReactNode }) {
@@ -45,10 +46,11 @@ type Props = {
   onBack: () => void;
   onOpen: (id: string) => void;
   onNew: (template?: string, target?: number) => void;
+  onOpenCalc: () => void;
 };
 
 /** Все цели по счетам: общие (видят и пополняют все участники) и личные */
-export function Goals({ me, accounts, currentAccount, goals, onBack, onOpen, onNew }: Props) {
+export function Goals({ me, accounts, currentAccount, goals, onBack, onOpen, onNew, onOpenCalc }: Props) {
   const list = goals ?? [];
   const active = list.filter((g) => !isAchieved(g));
   const done = list.filter(isAchieved);
@@ -92,6 +94,12 @@ export function Goals({ me, accounts, currentAccount, goals, onBack, onOpen, onN
           {items.map((g) => <GoalCard key={g.id} g={g} onOpen={() => onOpen(g.id)} />)}
         </section>
       ))}
+
+      <button className="g-cta" style={{ marginTop: 20 }} onClick={onOpenCalc}>
+        <span className="cico" style={{ background: 'rgba(59,130,246,.16)', color: '#93C5FD' }}><Icon name="chart" /></span>
+        <span className="t"><b>Калькулятор вклада</b><span>Сложный процент: ставка, капитализация, пополнения, налог</span></span>
+        <Icon name="chevR" size={18} />
+      </button>
 
       {done.length > 0 && (
         <>

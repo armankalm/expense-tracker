@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { money, num } from '../lib/format';
-import { deadlineLabel, GOAL_COLORS, GOAL_ICONS, GOAL_TEMPLATES, monthsFromNow, weeksUntil } from '../lib/goals';
+import { type Capitalization, daysBetween, requiredContribution, simulate } from '../lib/compound';
+import { CAP_LABEL, CAP_SHORT, deadlineLabel, GOAL_COLORS, GOAL_ICONS, GOAL_TEMPLATES, monthsFromNow, parseRate, pctLabel, weeksUntil } from '../lib/goals';
 import { Icon } from '../lib/icons';
 import type { Account, Goal } from '../lib/types';
 
@@ -41,6 +42,12 @@ export function GoalForm({ accounts, currentAccountId, editing, template, preset
   const [hasStart, setHasStart] = useState(false);
   const [start, setStart] = useState(0);
   const [location, setLocation] = useState(editing?.location ?? '');
+  // Депозит: ставка, капитализация, реинвестирование, налог — темп считается со сложным процентом
+  const [hasDeposit, setHasDeposit] = useState(!!editing?.rate);
+  const [rateText, setRateText] = useState(editing?.rate ? String(editing.rate).replace('.', ',') : '');
+  const [cap, setCap] = useState<Capitalization>(editing?.capitalization ?? 'monthly');
+  const [reinvest, setReinvest] = useState(editing?.reinvest ?? true);
+  const [taxText, setTaxText] = useState(editing?.taxPct ? String(editing.taxPct) : '0');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -51,6 +58,14 @@ export function GoalForm({ accounts, currentAccountId, editing, template, preset
   const need = Math.max(0, target - (editing ? editing.saved : startSum));
   const startPct = target && startSum ? Math.floor((startSum / target) * 100) : 0;
   const weeks = deadline ? weeksUntil(deadline) : 0;
+  const rate = hasDeposit ? parseRate(rateText) : null;
+  const today = monthsFromNow(0);
+  const deposit = rate ? { rate, capitalization: cap, reinvest, taxPct: parseRate(taxText) ?? 0, freq: 'weekly' as const, from: today } : null;
+  const startNow = editing ? editing.saved : startSum;
+  const depWeekly = deposit && deadline && need > 0
+    ? requiredContribution({ ...deposit, start: startNow, days: Math.max(7, daysBetween(today, deadline)) }, target) : null;
+  const depInterest = deposit && deadline && depWeekly !== null
+    ? simulate({ ...deposit, start: startNow, contribution: depWeekly, days: Math.max(7, daysBetween(today, deadline)) }).interest : null;
 
   const pickTemplate = (key: string) => {
     const t = GOAL_TEMPLATES.find((x) => x.key === key)!;
@@ -68,7 +83,11 @@ export function GoalForm({ accounts, currentAccountId, editing, template, preset
     if (!target) { setError('Сколько нужно накопить?'); return; }
     if (term === 'date' && !customDate) { setError('Выберите дату или другой срок'); return; }
     setBusy(true);
-    const body = { name: name.trim(), icon, color, target, deadline, location: location.trim() || null };
+    if (hasDeposit && !rate) { setError('Укажите ставку депозита или выключите «Деньги на депозите»'); return; }
+    const body = {
+      name: name.trim(), icon, color, target, deadline, location: location.trim() || null,
+      rate: hasDeposit ? rate : null, capitalization: cap, reinvest, taxPct: parseRate(taxText) ?? 0,
+    };
     try {
       const r = editing
         ? await api<{ goal: Goal }>(`/goals/${editing.id}`, { method: 'PATCH', body })
@@ -169,9 +188,42 @@ export function GoalForm({ accounts, currentAccountId, editing, template, preset
           </>
         )}
 
+        <button type="button" className="g-switch" role="switch" aria-checked={hasDeposit} onClick={() => setHasDeposit(!hasDeposit)}>
+          <span><b>Деньги на депозите</b><small>Ставка и капитализация — темп посчитается со сложным процентом</small></span>
+          <span className="g-tg" aria-hidden="true" />
+        </button>
+        {hasDeposit && (
+          <>
+            <div className="dc-row">
+              <label><span>Ставка, % годовых</span>
+                <input className="field num" inputMode="decimal" value={rateText} placeholder="14,5" autoFocus={!editing?.rate}
+                  onChange={(e) => { setRateText(e.target.value.replace(/[^\d.,]/g, '').slice(0, 6)); setError(null); }} />
+              </label>
+              <label><span>Налог с процентов, %</span>
+                <input className="field num" inputMode="decimal" value={taxText} onChange={(e) => setTaxText(e.target.value.replace(/[^\d.,]/g, '').slice(0, 5))} />
+              </label>
+            </div>
+            <div><span className="lb">Капитализация процентов</span>
+              <div className="seg" role="group" aria-label="Капитализация">
+                {(['daily', 'monthly', 'quarterly', 'yearly'] as const).map((c) => (
+                  <button type="button" key={c} aria-pressed={cap === c} onClick={() => setCap(c)}>{CAP_SHORT[c]}</button>
+                ))}
+              </div>
+            </div>
+            <button type="button" className="g-switch" role="switch" aria-checked={reinvest} onClick={() => setReinvest(!reinvest)}>
+              <span><b>Реинвестировать проценты</b><small>{reinvest ? 'Проценты прибавляются к вкладу — сложный процент' : 'Проценты выплачиваются на карту — простой процент'}</small></span>
+              <span className="g-tg" aria-hidden="true" />
+            </button>
+            {rate ? <p className="g-hint"><Icon name="trend" size={16} /><span>{pctLabel(rate)} · {reinvest ? `капитализация ${CAP_LABEL[cap]}` : 'проценты выплачиваются'}. Подробный расчёт — в калькуляторе на экране цели.</span></p> : null}
+          </>
+        )}
+
         {target > 0 && (
           <div className="g-calc" aria-live="polite">
-            {deadline
+            {deadline && depWeekly !== null
+              ? <><b className="num">≈ {money(depWeekly, account.currency)} в неделю с процентами</b>
+                  <span className="num">без процентов — {money(Math.ceil(need / weeks), account.currency)} · проценты принесут ≈ {money(depInterest ?? 0, account.currency)} к {deadlineLabel(deadline)}</span></>
+              : deadline
               ? <><b className="num">≈ {money(Math.ceil(need / weeks), account.currency)} в неделю</b>
                   <span className="num">≈ {money(Math.ceil(need / weeks / 7), account.currency)} в день · до {deadlineLabel(deadline)}{startPct ? ` · старт с ${startPct}%` : ''}</span></>
               : <><b className="num">Осталось {money(need, account.currency)}</b>

@@ -1,7 +1,9 @@
 const SYMBOLS: Record<string, string> = { KZT: '₸', RUB: '₽', USD: '$', EUR: '€' };
+/** Неразрывный пробел между суммой и валютой: «₸» не переносится на отдельную строку */
+const NBSP = String.fromCharCode(160);
 
 export const money = (n: number, currency = 'KZT') =>
-  `${Math.round(n).toLocaleString('ru-RU')} ${SYMBOLS[currency] ?? currency}`;
+  `${Math.round(n).toLocaleString('ru-RU')}${NBSP}${SYMBOLS[currency] ?? currency}`;
 
 export const num = (n: number) => Math.round(n).toLocaleString('ru-RU');
 

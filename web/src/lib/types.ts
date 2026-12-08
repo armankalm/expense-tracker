@@ -1,3 +1,5 @@
+import type { Capitalization } from './compound';
+
 export type User = { id: string; firstName: string; lastName: string | null; username: string | null; color: string; phone: string | null };
 
 export type Member = { id: string; firstName: string; color: string };
@@ -71,6 +73,12 @@ export type Goal = {
   /** 'YYYY-MM-DD' или null — без срока */
   deadline: string | null;
   location: string | null;
+  /** Депозит: % годовых; null — без процентов */
+  rate: number | null;
+  capitalization: Capitalization;
+  /** true — проценты прибавляются к вкладу; false — выплачиваются */
+  reinvest: boolean;
+  taxPct: number;
   createdBy: string;
   achievedAt: string | null;
   createdAt: string;
@@ -84,7 +92,7 @@ export type Goal = {
 };
 
 /** Запись цели: кто и сколько. Что именно не купили, не хранится. */
-export type GoalEntry = { id: string; userId: string; kind: 'start' | 'deposit' | 'skip'; amount: number; createdAt: string };
+export type GoalEntry = { id: string; userId: string; kind: 'start' | 'deposit' | 'skip' | 'interest'; amount: number; createdAt: string };
 
 export type SkipPreset = { categoryId: string; amount: number; name: string; icon: string; color: string };
 export type GoalHints = { presets: SkipPreset[]; cushion: number | null };

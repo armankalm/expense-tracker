@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../db/client.js';
 import { accountMembers, accounts, goalEntries, goals, type users } from '../db/schema.js';
+import { requiredContribution, simulate } from './compound.js';
 import { addDays, localDate } from './days.js';
 
 type UserRow = typeof users.$inferSelect;
@@ -41,9 +42,20 @@ export function plan(g: GoalRow, saved: number, startSaved: number, today: strin
   if (!g.deadline) return { weekly: null, ahead: null };
   const left = Math.max(0, g.target - saved);
   const daysLeft = daysBetween(today, g.deadline);
-  const weeksLeft = Math.max(1, Math.ceil(daysLeft / 7));
   const created = localDate(tz, g.createdAt);
   const total = Math.max(1, daysBetween(created, g.deadline));
+
+  // Депозит: взнос в неделю с учётом сложного процента, график — та же модель от дня создания
+  if (g.rate && g.rate > 0) {
+    const deposit = { freq: 'weekly' as const, rate: g.rate, capitalization: g.capitalization, reinvest: g.reinvest, taxPct: g.taxPct };
+    const weekly = left === 0 ? 0 : requiredContribution({ ...deposit, start: saved, days: Math.max(7, daysLeft), from: today }, g.target) ?? left;
+    const c0 = requiredContribution({ ...deposit, start: startSaved, days: total, from: created }, g.target) ?? 0;
+    const elapsed = Math.min(total, Math.max(0, daysBetween(created, today)));
+    const expected = simulate({ ...deposit, start: startSaved, contribution: c0, days: elapsed, from: created }).total;
+    return { weekly, ahead: Math.round(saved - expected) };
+  }
+
+  const weeksLeft = Math.max(1, Math.ceil(daysLeft / 7));
   const passed = Math.min(1, Math.max(0, daysBetween(created, today) / total));
   const expected = startSaved + (g.target - startSaved) * passed;
   return { weekly: Math.ceil(left / weeksLeft), ahead: Math.round(saved - expected) };

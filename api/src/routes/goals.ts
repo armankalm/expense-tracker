@@ -18,6 +18,11 @@ const goalInput = z.object({
   target: money,
   deadline: z.iso.date().nullish(),
   location: z.string().trim().max(40).nullish(),
+  /** Депозит: % годовых (null — без процентов), капитализация, реинвестирование, налог */
+  rate: z.number().min(0).max(100).nullish(),
+  capitalization: z.enum(['daily', 'monthly', 'quarterly', 'yearly']).optional(),
+  reinvest: z.boolean().optional(),
+  taxPct: z.number().min(0).max(100).optional(),
 });
 
 export const goalsRoutes = new Hono<AppEnv>()
@@ -76,7 +81,7 @@ export const goalsRoutes = new Hono<AppEnv>()
    * Взнос или «Не купил». Возвращает цель и пройденную веху (25/50/75/100), чтобы показать её.
    * id задаёт клиент: повтор того же запроса ничего не добавляет.
    */
-  .post('/:id/entries', validate('json', z.object({ id: z.uuid(), kind: z.enum(['deposit', 'skip']), amount: money })), async (c) => {
+  .post('/:id/entries', validate('json', z.object({ id: z.uuid(), kind: z.enum(['deposit', 'skip', 'interest']), amount: money })), async (c) => {
     const me = c.get('user');
     const before = await getGoal(me, c.req.param('id'));
     const { id, kind, amount } = c.req.valid('json');

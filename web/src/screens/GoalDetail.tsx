@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSheetDrag } from '../lib/sheetDrag';
 import { api } from '../lib/api';
 import { dayLabel, money, monthName, num, time, tint } from '../lib/format';
-import { deadlineLabel, goalLeft, goalPct, isAchieved, nextMilestone } from '../lib/goals';
+import { monthlyInterest } from '../lib/compound';
+import { CAP_LABEL, deadlineLabel, depositLabel, goalLeft, goalPct, isAchieved, nextMilestone, pctLabel } from '../lib/goals';
 import { Icon } from '../lib/icons';
 import type { Account, Goal, GoalEntry, User } from '../lib/types';
 import { Ticks } from './Goals';
@@ -15,6 +16,7 @@ const KIND: Record<GoalEntry['kind'], { title: string; icon: string; color: stri
   skip: { title: 'Отказ от покупки', icon: 'ban', color: '#6EE7B7' },
   deposit: { title: 'Взнос', icon: 'coins', color: '#93C5FD' },
   start: { title: 'Старт цели', icon: 'flag', color: '#CBD5E1' },
+  interest: { title: 'Проценты по депозиту', icon: 'trend', color: '#FCD34D' },
 };
 
 type Props = {
@@ -27,15 +29,17 @@ type Props = {
   onBack: () => void;
   onEdit: (g: Goal) => void;
   onSkip: (g: Goal) => void;
-  onEntry: (r: EntryResult, entryId: string) => void;
+  onEntry: (r: EntryResult, entryId: string, kind: 'deposit' | 'interest') => void;
+  /** Калькулятор сложного процента для этой цели */
+  onOpenCalc: (g: Goal) => void;
   onToast: (t: ToastData) => void;
 };
 
 /** Цель: прогресс с вехами, темп, «Пополнить» и «Не купил», история — кто и сколько (без того, от чего отказались) */
-export function GoalDetail({ me, accounts, goalId, depositOpen, rev, onBack, onEdit, onSkip, onEntry, onToast }: Props) {
+export function GoalDetail({ me, accounts, goalId, depositOpen, rev, onBack, onEdit, onSkip, onEntry, onOpenCalc, onToast }: Props) {
   const [goal, setGoal] = useState<Goal | null>(null);
   const [entries, setEntries] = useState<GoalEntry[]>([]);
-  const [deposit, setDeposit] = useState(!!depositOpen);
+  const [deposit, setDeposit] = useState<false | 'deposit' | 'interest'>(depositOpen ? 'deposit' : false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -93,7 +97,7 @@ export function GoalDetail({ me, accounts, goalId, depositOpen, rev, onBack, onE
       </section>
 
       <div className="g-acts">
-        <button className="btn ghost" onClick={() => setDeposit(true)}><Icon name="plus" size={18} /> Пополнить</button>
+        <button className="btn ghost" onClick={() => setDeposit('deposit')}><Icon name="plus" size={18} /> Пополнить</button>
         <button className="btn ok" onClick={() => onSkip(goal)}><Icon name="ban" size={18} /> Не купил</button>
       </div>
 
@@ -103,6 +107,27 @@ export function GoalDetail({ me, accounts, goalId, depositOpen, rev, onBack, onE
           ? <div className="card"><b className="num">{money(goal.weekly ?? 0, goal.currency)}</b><span>нужно в неделю до {deadlineLabel(goal.deadline)}</span></div>
           : <div className="card"><b className="num">{money(goalLeft(goal), goal.currency)}</b><span>{done ? 'осталось — цель закрыта' : 'осталось, без срока'}</span></div>}
       </div>
+
+      {/* Депозит: сколько банк начислит за месяц — отметить, когда придёт; калькулятор сложного процента */}
+      {goal.rate
+        ? (
+          <section className="card g-dep">
+            <span className="cico" style={{ background: 'rgba(252,211,77,.14)', color: '#FCD34D' }}><Icon name="trend" /></span>
+            <span className="t" title={depositLabel(goal)}><b>Депозит {pctLabel(goal.rate)}</b>
+              <span className="num">
+                {goal.reinvest ? `капитализация ${CAP_LABEL[goal.capitalization]}` : 'проценты выплачиваются'}
+                {goal.saved > 0
+                  ? <> · за месяц ≈ {money(monthlyInterest(goal.saved, { ...goal, rate: goal.rate ?? 0 }), goal.currency)}{goal.taxPct ? ` после налога ${goal.taxPct}%` : ''}</>
+                  : ' · начнут капать после первого взноса'}
+              </span></span>
+            <button className="btn ghost" style={{ padding: '0 12px' }} onClick={() => setDeposit('interest')}>Отметить</button>
+          </section>
+        ) : null}
+      <button className="g-cta" onClick={() => onOpenCalc(goal)}>
+        <span className="cico" style={{ background: 'rgba(59,130,246,.16)', color: '#93C5FD' }}><Icon name="chart" /></span>
+        <span className="t"><b>Калькулятор вклада</b><span>{goal.rate ? 'Сложный процент: итог к сроку, взносы, проценты, график' : 'Сколько принесёт депозит — и сколько тогда откладывать'}</span></span>
+        <Icon name="chevR" size={18} />
+      </button>
 
       <div className="sec"><h3>История</h3>{goal.location && <span>{goal.location}</span>}</div>
       {entries.length === 0
@@ -123,22 +148,34 @@ export function GoalDetail({ me, accounts, goalId, depositOpen, rev, onBack, onE
         )}
 
       {deposit && (
-        <DepositSheet goal={goal} onClose={() => setDeposit(false)} onToast={onToast}
-          onDone={(r, entryId) => { setDeposit(false); void load(); onEntry(r, entryId); }} />
+        <DepositSheet goal={goal} initialKind={deposit} onClose={() => setDeposit(false)} onToast={onToast}
+          onDone={(r, entryId, kind) => { setDeposit(false); void load(); onEntry(r, entryId, kind); }} />
       )}
     </main>
   );
 }
 
-/** Взнос: Wallet деньги не переводит — человек отмечает, что отложил. Подсказки: план недели и остаток. */
-function DepositSheet({ goal, onClose, onDone, onToast }: {
-  goal: Goal; onClose: () => void; onDone: (r: EntryResult, entryId: string) => void; onToast: (t: ToastData) => void;
+/**
+ * Взнос или проценты по депозиту. Wallet деньги не переводит — человек отмечает, что отложил или что банк начислил.
+ * Подсказки: план недели и остаток; для процентов — оценка за месяц на текущий остаток.
+ */
+function DepositSheet({ goal, initialKind, onClose, onDone, onToast }: {
+  goal: Goal; initialKind: 'deposit' | 'interest'; onClose: () => void;
+  onDone: (r: EntryResult, entryId: string, kind: 'deposit' | 'interest') => void; onToast: (t: ToastData) => void;
 }) {
   const sheetRef = useSheetDrag(onClose);
-  const [value, setValue] = useState(goal.weekly && !isAchieved(goal) ? String(goal.weekly) : '');
+  const estimate = goal.rate ? monthlyInterest(goal.saved, { ...goal, rate: goal.rate ?? 0 }) : 0;
+  const [kind, setKind] = useState<'deposit' | 'interest'>(initialKind);
+  const [value, setValue] = useState(initialKind === 'interest' ? (estimate ? String(estimate) : '') : goal.weekly && !isAchieved(goal) ? String(goal.weekly) : '');
   const [busy, setBusy] = useState(false);
   const amount = Number(value.replace(/\D/g, '') || 0);
-  const quick = [goal.weekly, goalLeft(goal)].filter((v, i, a): v is number => !!v && v > 0 && a.indexOf(v) === i);
+  const quick = kind === 'interest'
+    ? (estimate > 0 ? [estimate] : [])
+    : [goal.weekly, goalLeft(goal)].filter((v, i, a): v is number => !!v && v > 0 && a.indexOf(v) === i);
+  const switchKind = (k: 'deposit' | 'interest') => {
+    setKind(k);
+    setValue(k === 'interest' ? (estimate ? String(estimate) : '') : goal.weekly && !isAchieved(goal) ? String(goal.weekly) : '');
+  };
 
   const submit = async (ev: React.FormEvent) => {
     ev.preventDefault();
@@ -146,8 +183,8 @@ function DepositSheet({ goal, onClose, onDone, onToast }: {
     setBusy(true);
     const id = crypto.randomUUID();
     try {
-      const r = await api<EntryResult>(`/goals/${goal.id}/entries`, { body: { id, kind: 'deposit', amount } });
-      onDone(r, id);
+      const r = await api<EntryResult>(`/goals/${goal.id}/entries`, { body: { id, kind, amount } });
+      onDone(r, id, kind);
     } catch (e) {
       setBusy(false);
       onToast({ text: 'Не сохранилось', sub: (e as Error).message, error: true });
@@ -157,14 +194,20 @@ function DepositSheet({ goal, onClose, onDone, onToast }: {
   return (
     <>
       <div className="scrim top" onClick={onClose} />
-      <section ref={sheetRef} className="sheet top" role="dialog" aria-modal="true" aria-label={`Взнос в «${goal.name}»`}>
+      <section ref={sheetRef} className="sheet top" role="dialog" aria-modal="true" aria-label={kind === 'interest' ? `Проценты по «${goal.name}»` : `Взнос в «${goal.name}»`}>
         <div className="grab" />
         <div className="pk-head">
-          <h3>Взнос в «{goal.name}»</h3>
+          <h3>{kind === 'interest' ? 'Проценты' : 'Взнос'} · {goal.name}</h3>
           <button className="iconbtn" aria-label="Закрыть" onClick={onClose}><Icon name="x" size={18} /></button>
         </div>
+        {goal.rate ? (
+          <div className="seg" role="group" aria-label="Что отметить" style={{ marginBottom: 4 }}>
+            <button type="button" aria-pressed={kind === 'deposit'} onClick={() => switchKind('deposit')}>Взнос</button>
+            <button type="button" aria-pressed={kind === 'interest'} onClick={() => switchKind('interest')}>Проценты банка</button>
+          </div>
+        ) : null}
         <form className="form" onSubmit={submit}>
-          <label><span>Сколько отложили</span>
+          <label><span>{kind === 'interest' ? 'Сколько начислил банк' : 'Сколько отложили'}</span>
             <div className="g-money">
               <input className="field num" inputMode="numeric" autoFocus value={value ? num(amount) : ''} placeholder="0"
                 onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 12))} />
@@ -175,13 +218,15 @@ function DepositSheet({ goal, onClose, onDone, onToast }: {
             <div className="g-chips" style={{ margin: 0, padding: 0 }}>
               {quick.map((v) => (
                 <button type="button" key={v} className="g-chip num" aria-pressed={amount === v} onClick={() => setValue(String(v))}>
-                  {v === goal.weekly ? 'По плану' : 'Весь остаток'} · {money(v, goal.currency)}
+                  {kind === 'interest' ? 'Оценка за месяц' : v === goal.weekly ? 'По плану' : 'Весь остаток'} · {money(v, goal.currency)}
                 </button>
               ))}
             </div>
           )}
-          <p className="g-hint"><Icon name="alert" size={16} /><span>Wallet не переводит деньги — он считает. Отметьте взнос, когда отложите сумму туда, где копите{goal.location ? ` (${goal.location})` : ''}.</span></p>
-          <button className="btn pri lg full" disabled={!amount || busy}>Отметить взнос{amount ? ` ${money(amount, goal.currency)}` : ''}</button>
+          <p className="g-hint"><Icon name="alert" size={16} /><span>{kind === 'interest'
+            ? 'Оценка — по ставке и капитализации цели на текущий остаток. Сверьте с выпиской банка и отметьте фактическую сумму.'
+            : `Wallet не переводит деньги — он считает. Отметьте взнос, когда отложите сумму туда, где копите${goal.location ? ` (${goal.location})` : ''}.`}</span></p>
+          <button className="btn pri lg full" disabled={!amount || busy}>{kind === 'interest' ? 'Отметить проценты' : 'Отметить взнос'}{amount ? ` ${money(amount, goal.currency)}` : ''}</button>
         </form>
       </section>
     </>

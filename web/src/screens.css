@@ -341,3 +341,35 @@
 .g-empty p { color: var(--muted); font-size: 14px; margin-top: 6px; line-height: 1.5 }
 .g-tpl { display: grid; gap: 8px; margin-top: 18px; text-align: left }
 .sec .seclink { font-size: 13px; color: #93C5FD; font-weight: 700; min-height: 36px; padding: 0 2px }
+
+/* калькулятор вклада */
+.dc-result { padding: 16px }
+.dc-lbl { font-size: 13px; color: var(--muted); font-weight: 700 }
+.dc-total { display: block; font-size: 30px; font-weight: 800; letter-spacing: -.02em; margin-top: 2px }
+.dc-split { display: grid; gap: 4px; margin-top: 10px; font-size: 13.5px; color: var(--muted); font-weight: 600 }
+.dc-split b { color: var(--text) }
+.dc-split small { color: var(--muted) }
+.dc-split i, .dc-legend i, .dc-tip i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px }
+.dc-eff { margin-top: 10px; font-size: 12.5px; color: var(--muted); font-weight: 600 }
+.dc-goal { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13.5px; font-weight: 600; line-height: 1.5 }
+.dc-goal svg { vertical-align: -3px; margin-right: 4px }
+.dc-goal .seclink { margin-left: 6px; min-height: 28px }
+.dc-chart { margin-top: 12px; padding: 12px 12px 8px }
+.dc-legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); font-weight: 700; margin: 0 2px 6px }
+.dc-plot { position: relative }
+.dc-plot svg { width: 100%; height: auto; display: block; touch-action: pan-y }
+.dc-axis { fill: var(--faint); font-size: 9.5px; font-weight: 600; font-family: var(--font) }
+.dc-tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--surface-3); border: 1px solid var(--border-strong); border-radius: 12px;
+  padding: 8px 10px; font-size: 12px; display: grid; gap: 2px; pointer-events: none; white-space: nowrap; box-shadow: 0 8px 20px rgba(0,0,0,.35) }
+.dc-tip b { font-size: 12.5px }
+.dc-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px }
+.dc-table-wrap { padding: 4px 8px; overflow-x: auto }
+.dc-table { width: 100%; border-collapse: collapse; font-size: 12.5px }
+.dc-table th { text-align: right; color: var(--muted); font-weight: 700; padding: 8px 6px; border-bottom: 1px solid var(--border) }
+.dc-table td { text-align: right; padding: 7px 6px; border-bottom: 1px solid var(--border) }
+.dc-table th:first-child, .dc-table td:first-child { text-align: left }
+.dc-table tr:last-child td { border-bottom: 0; font-weight: 800 }
+.g-dep { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 14px }
+.g-dep .t { flex: 1; min-width: 0 }
+.g-dep b { display: block; font-size: 14px }
+.g-dep span { font-size: 12px; color: var(--muted); font-weight: 600 }
