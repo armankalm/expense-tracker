@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { money, num } from '../lib/format';
-import { type Capitalization, daysBetween, requiredContribution, simulate } from '../lib/compound';
+import { addMonths, type Capitalization, daysBetween, requiredContribution, simulate } from '../lib/compound';
 import { CAP_LABEL, CAP_SHORT, deadlineLabel, GOAL_COLORS, GOAL_ICONS, GOAL_TEMPLATES, monthsFromNow, parseRate, pctLabel, weeksUntil } from '../lib/goals';
 import { Icon } from '../lib/icons';
 import type { Account, Goal } from '../lib/types';
@@ -64,6 +64,12 @@ export function GoalForm({ accounts, currentAccountId, editing, template, preset
   const startNow = editing ? editing.saved : startSum;
   const depWeekly = deposit && deadline && need > 0
     ? requiredContribution({ ...deposit, start: startNow, days: Math.max(7, daysBetween(today, deadline)) }, target) : null;
+  const depMonthly = deposit && deadline && need > 0
+    ? requiredContribution({ ...deposit, freq: 'monthly', start: startNow, days: daysBetween(today, deadline) }, target) ?? need : null;
+  // взносов раз в месяц до срока (в ту же дату), не меньше одного
+  let months = 0;
+  while (deadline && months < 1200 && addMonths(today, months + 1) <= deadline) months++;
+  const perMonth = Math.ceil(need / Math.max(1, months));
   const depInterest = deposit && deadline && depWeekly !== null
     ? simulate({ ...deposit, start: startNow, contribution: depWeekly, days: Math.max(7, daysBetween(today, deadline)) }).interest : null;
 
@@ -221,11 +227,11 @@ export function GoalForm({ accounts, currentAccountId, editing, template, preset
         {target > 0 && (
           <div className="g-calc" aria-live="polite">
             {deadline && depWeekly !== null
-              ? <><b className="num">≈ {money(depWeekly, account.currency)} в неделю с процентами</b>
-                  <span className="num">без процентов — {money(Math.ceil(need / weeks), account.currency)} · проценты принесут ≈ {money(depInterest ?? 0, account.currency)} к {deadlineLabel(deadline)}</span></>
+              ? <><b className="num">≈ {money(depMonthly ?? 0, account.currency)} в месяц с процентами</b>
+                  <span className="num">или {money(depWeekly, account.currency)} в неделю · без процентов — {money(perMonth, account.currency)} в месяц · проценты принесут ≈ {money(depInterest ?? 0, account.currency)} к {deadlineLabel(deadline)}</span></>
               : deadline
-              ? <><b className="num">≈ {money(Math.ceil(need / weeks), account.currency)} в неделю</b>
-                  <span className="num">≈ {money(Math.ceil(need / weeks / 7), account.currency)} в день · до {deadlineLabel(deadline)}{startPct ? ` · старт с ${startPct}%` : ''}</span></>
+              ? <><b className="num">≈ {money(perMonth, account.currency)} в месяц</b>
+                  <span className="num">≈ {money(Math.ceil(need / weeks), account.currency)} в неделю · до {deadlineLabel(deadline)}{startPct ? ` · старт с ${startPct}%` : ''}</span></>
               : <><b className="num">Осталось {money(need, account.currency)}</b>
                   <span>Без срока — откладывайте сколько удобно{startPct ? ` · старт с ${startPct}%` : ''}</span></>}
           </div>

@@ -87,6 +87,8 @@ export type Goal = {
   skipsMonthCount: number;
   /** Сколько откладывать в неделю до срока; null — без срока */
   weekly: number | null;
+  /** Сколько откладывать в месяц до срока; null — без срока */
+  monthly: number | null;
   /** Впереди (+) или позади (−) графика; null — без срока */
   ahead: number | null;
 };

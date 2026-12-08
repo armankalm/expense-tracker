@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { db } from '../db/client.js';
 import { accountMembers, accounts, goalEntries, goals, type users } from '../db/schema.js';
-import { requiredContribution, simulate } from './compound.js';
+import { addMonths, requiredContribution, simulate } from './compound.js';
 import { addDays, localDate } from './days.js';
 
 type UserRow = typeof users.$inferSelect;
@@ -20,6 +20,8 @@ export type GoalSummary = GoalRow & {
   skipsMonthCount: number;
   /** Сколько откладывать в неделю, чтобы успеть к сроку; null — без срока */
   weekly: number | null;
+  /** Сколько откладывать в месяц (раз в месяц) до срока; null — без срока */
+  monthly: number | null;
   /** Насколько впереди (+) или позади (−) равномерного графика; null — без срока */
   ahead: number | null;
 };
@@ -34,12 +36,19 @@ export function crossedMilestone(target: number, before: number, after: number):
 
 const daysBetween = (from: string, to: string) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 864e5;
 
+/** Сколько взносов раз в месяц (в ту же дату) успеет пройти до срока; не меньше одного */
+function monthsUntil(from: string, to: string) {
+  let n = 0;
+  while (n < 1200 && addMonths(from, n + 1) <= to) n++;
+  return Math.max(1, n);
+}
+
 /**
  * Темп: сколько нужно в неделю до срока и насколько опережаем равномерный график
  * (от стартовых накоплений в день создания до цели в день срока).
  */
 export function plan(g: GoalRow, saved: number, startSaved: number, today: string, tz: string) {
-  if (!g.deadline) return { weekly: null, ahead: null };
+  if (!g.deadline) return { weekly: null, monthly: null, ahead: null };
   const left = Math.max(0, g.target - saved);
   const daysLeft = daysBetween(today, g.deadline);
   const created = localDate(tz, g.createdAt);
@@ -49,16 +58,17 @@ export function plan(g: GoalRow, saved: number, startSaved: number, today: strin
   if (g.rate && g.rate > 0) {
     const deposit = { freq: 'weekly' as const, rate: g.rate, capitalization: g.capitalization, reinvest: g.reinvest, taxPct: g.taxPct };
     const weekly = left === 0 ? 0 : requiredContribution({ ...deposit, start: saved, days: Math.max(7, daysLeft), from: today }, g.target) ?? left;
+    const monthly = left === 0 ? 0 : requiredContribution({ ...deposit, freq: 'monthly', start: saved, days: Math.max(0, daysLeft), from: today }, g.target) ?? left;
     const c0 = requiredContribution({ ...deposit, start: startSaved, days: total, from: created }, g.target) ?? 0;
     const elapsed = Math.min(total, Math.max(0, daysBetween(created, today)));
     const expected = simulate({ ...deposit, start: startSaved, contribution: c0, days: elapsed, from: created }).total;
-    return { weekly, ahead: Math.round(saved - expected) };
+    return { weekly, monthly, ahead: Math.round(saved - expected) };
   }
 
   const weeksLeft = Math.max(1, Math.ceil(daysLeft / 7));
   const passed = Math.min(1, Math.max(0, daysBetween(created, today) / total));
   const expected = startSaved + (g.target - startSaved) * passed;
-  return { weekly: Math.ceil(left / weeksLeft), ahead: Math.round(saved - expected) };
+  return { weekly: Math.ceil(left / weeksLeft), monthly: Math.ceil(left / monthsUntil(today, g.deadline)), ahead: Math.round(saved - expected) };
 }
 
 /** Цели во всех счетах пользователя (или в одном счёте / одна цель) с накоплениями и темпом */

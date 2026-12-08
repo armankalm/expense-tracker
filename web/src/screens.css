@@ -252,7 +252,12 @@
 .g-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--muted) }
 .g-foot b { color: var(--text) }
 .g-tag { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: var(--surface-3); color: var(--muted) }
-.g-total { display: flex; gap: 12px; align-items: center }
+.g-total { display: flex; flex-wrap: wrap; gap: 12px; align-items: center }
+.g-plan { flex-basis: 100%; padding-top: 12px; border-top: 1px solid var(--border) }
+.g-total .g-plan span { font-size: 12.5px; color: var(--muted); font-weight: 600; display: block }
+.g-total .g-plan b { font-size: 20px }
+.g-plan small { font-size: 13px; color: var(--muted); font-weight: 700 }
+.g-plan em { display: block; font-style: normal; font-size: 12.5px; color: var(--muted); margin-top: 2px }
 .g-total .t { flex: 1 }
 .g-total .t span, .g-total .r span { font-size: 12.5px; color: var(--muted); font-weight: 600; display: block }
 .g-total b { font-size: 22px; font-weight: 800 }

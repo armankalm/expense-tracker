@@ -70,7 +70,7 @@ export function GoalDetail({ me, accounts, goalId, depositOpen, rev, onBack, onE
     : goal.deadline && goal.ahead !== null && goal.ahead >= 0
       ? `${goal.ahead > 0 ? `Вы впереди графика на ${money(goal.ahead, goal.currency)}` : 'Вы идёте по графику'}. До ${next}% осталось ${money(toNext, goal.currency)}.`
       : goal.deadline
-        ? `Чтобы успеть к ${deadlineLabel(goal.deadline)}, нужно ${money(goal.weekly ?? 0, goal.currency)} в неделю. До ${next}% осталось ${money(toNext, goal.currency)}.`
+        ? `Чтобы успеть к ${deadlineLabel(goal.deadline)}, нужно ${money(goal.monthly ?? 0, goal.currency)} в месяц (${money(goal.weekly ?? 0, goal.currency)} в неделю). До ${next}% осталось ${money(toNext, goal.currency)}.`
         : `До ${next === 100 ? 'цели' : `${next}%`} осталось ${money(toNext, goal.currency)}.`;
 
   return (
@@ -104,7 +104,7 @@ export function GoalDetail({ me, accounts, goalId, depositOpen, rev, onBack, onE
       <div className="g-stats">
         <div className="card"><b className="num">{money(goal.skipsMonth, goal.currency)}</b><span>отказы от покупок в {monthName(new Date(), 'prep')}</span></div>
         {goal.deadline && !done
-          ? <div className="card"><b className="num">{money(goal.weekly ?? 0, goal.currency)}</b><span>нужно в неделю до {deadlineLabel(goal.deadline)}</span></div>
+          ? <div className="card"><b className="num">{money(goal.monthly ?? 0, goal.currency)}</b><span>нужно в месяц · {money(goal.weekly ?? 0, goal.currency)} в неделю</span></div>
           : <div className="card"><b className="num">{money(goalLeft(goal), goal.currency)}</b><span>{done ? 'осталось — цель закрыта' : 'осталось, без срока'}</span></div>}
       </div>
 
