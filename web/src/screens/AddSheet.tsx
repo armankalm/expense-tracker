@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSheetDrag } from '../lib/sheetDrag';
 import { api } from '../lib/api';
 import { currencySymbol, money, num, tint } from '../lib/format';
 import { Icon } from '../lib/icons';
@@ -54,6 +55,8 @@ export function AddSheet({ me, accounts, initialAccountId, editing, presetNote, 
   const [mode, setMode] = useState<'expense' | 'skip'>(editing ? 'expense' : p.mode ?? 'expense');
   const [goalId, setGoalId] = useState<string | null>(p.presetGoalId ?? null);
   const [presets, setPresets] = useState<SkipPreset[]>([]);
+  const sheetRef = useSheetDrag(onClose);
+  const catsRef = useSheetDrag(() => setPicker(null));
   const [digits, setDigits] = useState(editing ? String(editing.amount) : '');
   const [note, setNote] = useState(editing?.note ?? presetNote ?? '');
   const [paidBy, setPaidBy] = useState(editing?.paidBy ?? me.id);
@@ -245,7 +248,7 @@ export function AddSheet({ me, accounts, initialAccountId, editing, presetNote, 
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <section className="sheet" role="dialog" aria-modal="true" aria-label={editing ? 'Изменить трату' : mode === 'skip' ? 'Не купил — отложить в цель' : 'Новая трата'}>
+      <section ref={sheetRef} className="sheet" role="dialog" aria-modal="true" aria-label={editing ? 'Изменить трату' : mode === 'skip' ? 'Не купил — отложить в цель' : 'Новая трата'}>
         {sim === 'voice' && (
           <div className="overlay-sim" onClick={() => recRef.current?.stop()}>
             <div className="wave" aria-hidden="true"><i /><i /><i /><i /><i /></div>
@@ -372,7 +375,7 @@ export function AddSheet({ me, accounts, initialAccountId, editing, presetNote, 
       {picker === 'cats' && (
         <>
           <div className="scrim top" onClick={() => setPicker(null)} />
-          <section className="sheet top" role="dialog" aria-modal="true" aria-label="Категории">
+          <section ref={catsRef} className="sheet top" role="dialog" aria-modal="true" aria-label="Категории">
             <div className="grab" />
             <div className="pk-head">
               <h3>Категории · {account.name}</h3>

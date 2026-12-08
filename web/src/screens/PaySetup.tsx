@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSheetDrag } from '../lib/sheetDrag';
 import { api } from '../lib/api';
 import { Icon } from '../lib/icons';
 import type { Account } from '../lib/types';
@@ -16,6 +17,7 @@ const isAndroid = () => /android/i.test(navigator.userAgent);
  * Ссылку показываем один раз — в базе только хеш.
  */
 export function PaySetup({ accounts, onClose, onTestSent }: { accounts: Account[]; onClose: () => void; onTestSent: () => void }) {
+  const sheetRef = useSheetDrag(onClose);
   const [platform, setPlatform] = useState<Platform>(isAndroid() ? 'android' : 'ios');
   const [status, setStatus] = useState<Status | null>(null);
   const [links, setLinks] = useState<Links | null>(null);
@@ -87,7 +89,7 @@ export function PaySetup({ accounts, onClose, onTestSent }: { accounts: Account[
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <section className="sheet" role="dialog" aria-modal="true" aria-label="Автотраты с телефона">
+      <section ref={sheetRef} className="sheet" role="dialog" aria-modal="true" aria-label="Автотраты с телефона">
         <div className="grab" />
         <div className="sh-head">
           <h3 style={{ fontSize: 18, fontWeight: 800 }}>Траты из Apple Pay и Google Pay</h3>

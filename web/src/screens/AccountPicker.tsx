@@ -1,4 +1,5 @@
 import { currencySymbol, num, plural, tint } from '../lib/format';
+import { useSheetDrag } from '../lib/sheetDrag';
 import { Icon } from '../lib/icons';
 import type { Account } from '../lib/types';
 import { Avatar } from './Home';
@@ -51,10 +52,11 @@ export function AccountPicker({ title, accounts, currentId, onPick, onNew, onClo
   title: string; accounts: Account[]; currentId?: string | null;
   onPick: (id: string) => void; onNew?: () => void; onClose: () => void;
 }) {
+  const sheetRef = useSheetDrag(onClose);
   return (
     <>
       <div className="scrim top" onClick={onClose} />
-      <section className="sheet top" role="dialog" aria-modal="true" aria-label={title}>
+      <section ref={sheetRef} className="sheet top" role="dialog" aria-modal="true" aria-label={title}>
         <div className="grab" />
         <div className="pk-head">
           <h3>{title}</h3>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSheetDrag } from '../lib/sheetDrag';
 import { api } from '../lib/api';
 import { dayLabel, money, monthName, num, time, tint } from '../lib/format';
 import { deadlineLabel, goalLeft, goalPct, isAchieved, nextMilestone } from '../lib/goals';
@@ -133,6 +134,7 @@ export function GoalDetail({ me, accounts, goalId, depositOpen, rev, onBack, onE
 function DepositSheet({ goal, onClose, onDone, onToast }: {
   goal: Goal; onClose: () => void; onDone: (r: EntryResult, entryId: string) => void; onToast: (t: ToastData) => void;
 }) {
+  const sheetRef = useSheetDrag(onClose);
   const [value, setValue] = useState(goal.weekly && !isAchieved(goal) ? String(goal.weekly) : '');
   const [busy, setBusy] = useState(false);
   const amount = Number(value.replace(/\D/g, '') || 0);
@@ -155,7 +157,7 @@ function DepositSheet({ goal, onClose, onDone, onToast }: {
   return (
     <>
       <div className="scrim top" onClick={onClose} />
-      <section className="sheet top" role="dialog" aria-modal="true" aria-label={`Взнос в «${goal.name}»`}>
+      <section ref={sheetRef} className="sheet top" role="dialog" aria-modal="true" aria-label={`Взнос в «${goal.name}»`}>
         <div className="grab" />
         <div className="pk-head">
           <h3>Взнос в «{goal.name}»</h3>

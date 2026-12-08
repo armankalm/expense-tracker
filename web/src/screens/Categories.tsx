@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSheetDrag } from '../lib/sheetDrag';
 import { api } from '../lib/api';
 import { money, plural, tint } from '../lib/format';
 import { CAT_ICONS, COLORS, Icon } from '../lib/icons';
@@ -17,6 +18,7 @@ export function CategoryEditor({ account, initial, amount, onClose, onSaved }: {
   onClose: () => void;
   onSaved: (c: Category) => void;
 }) {
+  const sheetRef = useSheetDrag(onClose);
   const [name, setName] = useState(initial?.name ?? '');
   const [icon, setIcon] = useState(initial?.icon ?? 'tag');
   const [color, setColor] = useState(initial?.color ?? COLORS[7]!);
@@ -42,7 +44,7 @@ export function CategoryEditor({ account, initial, amount, onClose, onSaved }: {
   return (
     <>
       <div className="scrim top" onClick={onClose} />
-      <section className="sheet top" role="dialog" aria-modal="true" aria-label={initial ? 'Изменить категорию' : 'Новая категория'}>
+      <section ref={sheetRef} className="sheet top" role="dialog" aria-modal="true" aria-label={initial ? 'Изменить категорию' : 'Новая категория'}>
         <div className="grab" />
         <div className="pk-head">
           <h3>{initial ? 'Изменить категорию' : 'Новая категория'}</h3>

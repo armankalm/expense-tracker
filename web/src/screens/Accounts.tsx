@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSheetDrag } from '../lib/sheetDrag';
 import { api } from '../lib/api';
 import { plural, tint } from '../lib/format';
 import { ACC_ICONS, COLORS, Icon } from '../lib/icons';
@@ -138,6 +139,7 @@ export function Accounts(p: Props) {
 
 /** Новый счёт: вторая шторка, как в макете — превью, тип, название, иконка, цвет, бюджет */
 export function NewAccount({ onClose, onCreated }: { onClose: () => void; onCreated: (a: Account) => void }) {
+  const sheetRef = useSheetDrag(onClose);
   const [type, setType] = useState<'shared' | 'personal'>('shared');
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('users');
@@ -165,7 +167,7 @@ export function NewAccount({ onClose, onCreated }: { onClose: () => void; onCrea
   return (
     <>
       <div className="scrim top" onClick={onClose} />
-      <section className="sheet top" role="dialog" aria-modal="true" aria-label="Новый счёт">
+      <section ref={sheetRef} className="sheet top" role="dialog" aria-modal="true" aria-label="Новый счёт">
         <div className="grab" />
         <div className="pk-head">
           <h3>Новый счёт</h3>
